@@ -1,0 +1,52 @@
+# Environment
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Frontend
+node_modules/
+.next/
+.vercel/
+dist/
+
+# Private datasets
+data/local/
+data/raw/
+data/exports/
+backups/
+uploads/
+
+# Local database files
+*.sqlite
+*.sqlite3
+*.dump
+
+# Credentials
+*.pem
+*.key
+credentials.json
+
+# Notebooks
+.ipynb_checkpoints/
+
+# Operating system
+.DS_Store
+
+# Infrastructure
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+
+# Logs
+*.log
