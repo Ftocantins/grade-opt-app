@@ -1,0 +1,276 @@
+@import "tailwindcss";
+
+/*
+ * GradeLeve — Design Tokens (Palette B: Verde mineral — recommended v1)
+ * Single source of truth for marketing & pre-login surfaces.
+ * Swappable to Palette A ("Referência próxima") or C ("Verde predominante")
+ * without modifying component markup.
+ */
+:root {
+  /* Core surfaces & ink */
+  --color-canvas: #fcfbf8;
+  --color-stone: #f5f3ee;
+  --color-white: #ffffff;
+  --color-ink: #10382f;
+  --color-secondary: #50635d;
+
+  /* Actions & focus */
+  --color-primary: #155d49;
+  --color-primary-hover: #0f493a;
+  --color-primary-active: #0a392e;
+  --color-focus: #2c7c66;
+  --color-focus-dark: #baf0ec;
+
+  /* Borders & dividers */
+  --color-rule: #d8dce0;
+  --color-control-border: #6d8379;
+
+  /* Product stage atmosphere & labeled specialty tints */
+  --color-stage-base: #e4f4ed;
+  --color-mint: #baf0ec;
+  --color-soft-blue: #c3dffe;
+  --color-blue: #6bb1ff;
+  --color-honeydew: #f2f8de;
+  --color-lavender: #d4c2ff;
+
+  /* Semantic statuses (for text/icon on light surfaces) */
+  --color-success: #1f6c57;
+  --color-warning: #805411;
+  --color-error: #a34134;
+
+  /* Typography families */
+  --font-sans: var(--font-geist-sans), "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-serif: "Libre Caslon Display", Georgia, "Times New Roman", serif;
+
+  /* Elevation shadows */
+  --shadow-subtle: 0 2px 6px rgba(16, 56, 47, 0.04), 0 8px 24px rgba(16, 56, 47, 0.06);
+  --shadow-floating: 0 4px 6px rgba(16, 56, 47, 0.04), 0 16px 40px rgba(16, 56, 47, 0.08);
+}
+
+/* Optional developer-only palette presets for internal visual comparison (A / C) */
+[data-palette="a"] {
+  --color-ink: #071a31;
+  --color-primary: #071a31;
+  --color-primary-hover: #0e396a;
+  --color-primary-active: #1e5ea7;
+  --color-secondary: #5f6d77;
+  --color-stage-base: #e4e6e9;
+}
+
+[data-palette="c"] {
+  --color-stone: #f2f4ee;
+  --color-ink: #123d33;
+  --color-primary: #17634d;
+  --color-primary-hover: #11513e;
+  --color-primary-active: #0b3c30;
+  --color-stage-base: #dcefe5;
+}
+
+@theme inline {
+  --color-canvas: var(--color-canvas);
+  --color-stone: var(--color-stone);
+  --color-surface: var(--color-white);
+  --color-ink: var(--color-ink);
+  --color-secondary: var(--color-secondary);
+  --color-primary: var(--color-primary);
+  --color-primary-hover: var(--color-primary-hover);
+  --color-primary-active: var(--color-primary-active);
+  --color-focus: var(--color-focus);
+  --color-focus-dark: var(--color-focus-dark);
+  --color-rule: var(--color-rule);
+  --color-control-border: var(--color-control-border);
+  --color-stage-base: var(--color-stage-base);
+  --color-mint: var(--color-mint);
+  --color-soft-blue: var(--color-soft-blue);
+  --color-accent-blue: var(--color-blue);
+  --color-honeydew: var(--color-honeydew);
+  --color-lavender: var(--color-lavender);
+  --color-success: var(--color-success);
+  --color-warning: var(--color-warning);
+  --color-error: var(--color-error);
+  --font-sans: var(--font-sans);
+  --font-serif: var(--font-serif);
+}
+
+/* Base document styling */
+html {
+  background-color: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  scroll-behavior: smooth;
+  text-size-adjust: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+body {
+  background-color: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: clip;
+}
+
+/* Accessible focus outlines on light & dark surfaces */
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 3px;
+}
+
+.surface-dark :focus-visible {
+  outline: 2px solid var(--color-focus-dark);
+  outline-offset: 3px;
+}
+
+/* Skip link for keyboard navigation */
+.skip-link {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 100;
+  padding: 0.75rem 1.25rem;
+  border-radius: 1rem;
+  background-color: var(--color-primary);
+  color: var(--color-canvas);
+  font-weight: 600;
+  font-size: 0.9375rem;
+  transform: translateY(-200%);
+  transition: transform 150ms ease;
+}
+
+.skip-link:focus {
+  transform: translateY(0);
+}
+
+/* Anchor scroll offset for sticky header */
+section[id],
+div[id] {
+  scroll-margin-top: 6rem;
+}
+
+/* Editorial typography utilities */
+.type-display {
+  font-family: var(--font-sans);
+  font-weight: 500;
+  font-size: clamp(2.25rem, 5vw, 4.375rem);
+  line-height: 1.09;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+
+.type-heading-lg {
+  font-family: var(--font-sans);
+  font-weight: 500;
+  font-size: clamp(2rem, 3.8vw, 3.625rem);
+  line-height: 1.12;
+  letter-spacing: -0.028em;
+  text-wrap: balance;
+}
+
+.type-editorial {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-size: clamp(1.875rem, 3.3vw, 3rem);
+  line-height: 1.12;
+  letter-spacing: -0.018em;
+  text-wrap: balance;
+}
+
+.type-heading-sm {
+  font-family: var(--font-sans);
+  font-weight: 500;
+  font-size: clamp(1.5rem, 2.2vw, 2.125rem);
+  line-height: 1.16;
+  letter-spacing: -0.02em;
+}
+
+.type-result-number {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-size: clamp(2.75rem, 4.8vw, 4.5rem);
+  line-height: 1.04;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Atmospheric backdrop restricted to product demonstrations and calculator stage */
+.product-atmosphere {
+  background:
+    radial-gradient(ellipse at 16% 76%, rgba(186, 240, 236, 0.96), transparent 58%),
+    radial-gradient(ellipse at 48% 20%, rgba(228, 244, 237, 0.95), transparent 62%),
+    radial-gradient(ellipse at 86% 24%, rgba(195, 223, 254, 0.7), transparent 58%),
+    radial-gradient(ellipse at 92% 88%, rgba(212, 194, 255, 0.5), transparent 50%),
+    var(--color-stage-base);
+}
+
+.product-atmosphere-soft {
+  background:
+    radial-gradient(ellipse at 18% 82%, rgba(186, 240, 236, 0.72), transparent 60%),
+    radial-gradient(ellipse at 88% 18%, rgba(195, 223, 254, 0.5), transparent 58%),
+    var(--color-stage-base);
+}
+
+/* Surface islands & elevation */
+.surface-island {
+  border-radius: clamp(1.75rem, 3.5vw, 3.75rem);
+}
+
+.shadow-subtle {
+  box-shadow: var(--shadow-subtle);
+}
+
+.shadow-floating {
+  box-shadow: var(--shadow-floating);
+}
+
+/* Native <dialog> mobile navigation drawer */
+dialog.mobile-nav-dialog {
+  margin: 0;
+  margin-left: auto;
+  padding: 0;
+  width: min(22rem, 88vw);
+  height: 100dvh;
+  max-height: 100dvh;
+  border: 0;
+  background-color: var(--color-canvas);
+  color: var(--color-ink);
+  box-shadow: -8px 0 32px rgba(16, 56, 47, 0.14);
+}
+
+dialog.mobile-nav-dialog::backdrop {
+  background-color: rgba(16, 56, 47, 0.36);
+  backdrop-filter: blur(2px);
+}
+
+/* Native <details> FAQ disclosure styling */
+details.faq-item > summary {
+  list-style: none;
+}
+
+details.faq-item > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* Form invalid state only after interaction (Baseline Widely Available) */
+input:user-invalid {
+  border-color: var(--color-error);
+}
