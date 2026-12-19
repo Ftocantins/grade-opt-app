@@ -274,7 +274,7 @@ export function AppShell({ clinic, children }: AppShellProps) {
             ) : null}
 
             <Link
-              href={`/app/${clinic.id}/schedule?new=1`}
+              href={`/app/${clinic.id}/patients/new`}
               title={sidebarCollapsed ? "Novo paciente / atendimento" : undefined}
               className={`flex min-h-[44px] items-center justify-center gap-2 rounded-[14px] bg-primary text-sm font-medium text-canvas transition-colors hover:bg-primary-hover ${
                 sidebarCollapsed ? "px-2" : "px-3.5"
@@ -508,7 +508,7 @@ export function AppShell({ clinic, children }: AppShellProps) {
             </div>
 
             <Link
-              href={`/app/${clinic.id}/schedule?new=1`}
+              href={`/app/${clinic.id}/patients/new`}
               onClick={closeMobileDrawer}
               className="flex min-h-[46px] items-center justify-center gap-2 rounded-[14px] bg-primary px-4 text-sm font-medium text-canvas hover:bg-primary-hover"
             >

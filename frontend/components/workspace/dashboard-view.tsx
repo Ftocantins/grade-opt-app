@@ -239,12 +239,12 @@ export function DashboardView({ clinic }: { clinic: Clinic }) {
 
         <div className="flex flex-wrap gap-2.5">
           <ButtonLink
-            href={`/app/${clinic.id}/schedule?new=1`}
+            href={`/app/${clinic.id}/patients/new`}
             variant="primary"
             size="compact"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
-            Novo paciente / manual
+            Novo paciente
           </ButtonLink>
           <ButtonLink
             href={`/app/${clinic.id}/schedule`}

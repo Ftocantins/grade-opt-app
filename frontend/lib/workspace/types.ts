@@ -103,6 +103,8 @@ export interface Patient {
   id: string;
   name: string;
   preferredName?: string;
+  guardianName?: string;
+  contactInfo?: string;
   active: boolean;
   requirements: TherapyRequirement[];
   availability: AvailabilitySlot[];
@@ -128,6 +130,50 @@ export interface Appointment {
 }
 
 export type ImpactLevel = "baixo" | "medio" | "alto";
+
+export type SolverStatus = "OPTIMAL" | "FEASIBLE" | "INFEASIBLE" | "UNKNOWN";
+export type JobStatus = "queued" | "running" | "completed" | "failed" | "cancelled";
+export type AdmissionDomainStatus =
+  | "full_admission"
+  | "counter_offer"
+  | "manager_action"
+  | "insufficient_patient_time";
+
+export interface SpecialtyShortfall {
+  specialtyId: string;
+  requestedHours: number;
+  allocatedHours: number;
+  missingHours: number;
+}
+
+export interface AdmissionAlternative {
+  id: string;
+  kind:
+    | "expand_load"
+    | "hire_professional"
+    | "reschedule_preview"
+    | "delay_start"
+    | "partial_offer"
+    | "record_pending";
+  title: string;
+  description: string;
+  impact: ImpactLevel;
+  requiresApproval: boolean;
+}
+
+export interface OptimizationRun {
+  id: string;
+  patientId: string;
+  patientName: string;
+  createdAt: string;
+  jobStatus: JobStatus;
+  solverStatus: SolverStatus;
+  domainStatus: AdmissionDomainStatus;
+  scheduleState: "proposta" | "publicada" | "rejeitada" | "pendente";
+  summary: string;
+  shortfalls: SpecialtyShortfall[];
+  proposalId?: string;
+}
 
 export interface OptimizationProposal {
   id: string;
@@ -174,6 +220,70 @@ export interface PendingIssue {
   resolved: boolean;
 }
 
+export interface ImportFlag {
+  id: string;
+  severity: "bloqueante" | "aviso";
+  sourceFile: string;
+  entityLabel: string;
+  field: string;
+  question: string;
+  currentValue: string;
+  options: string[];
+  resolvedValue?: string;
+  resolved: boolean;
+}
+
+export interface ImportBatchFile {
+  name: string;
+  format: "CSV" | "XLSX" | "PDF" | "DOCX";
+  parser: "Parser tabular" | "Parser documental" | "OCR simulado";
+  recordsExtracted: number;
+}
+
+export interface ImportBatch {
+  id: string;
+  createdAt: string;
+  status: "em_revisao" | "pronto" | "consolidado";
+  files: ImportBatchFile[];
+  extractedCounts: {
+    professionals: number;
+    patients: number;
+    appointments: number;
+  };
+  flags: ImportFlag[];
+  humanSupportRequestedAt?: string;
+}
+
+export interface ClinicMemberPermissions {
+  editClinic: boolean;
+  manageRecords: boolean;
+  approveLowImpact: boolean;
+  approveMediumImpact: boolean;
+}
+
+export interface ClinicMember {
+  id: string;
+  name: string;
+  email: string;
+  role: WorkspaceRole;
+  permissions: ClinicMemberPermissions;
+  highImpactDelegation: boolean;
+  delegatedBy?: string;
+  delegatedAt?: string;
+  invitedAt: string;
+}
+
+export interface DeletedItem {
+  id: string;
+  entityType: "appointment" | "patient" | "professional";
+  label: string;
+  detail: string;
+  deletedAt: string;
+  deletedBy: string;
+  expiresAt: string;
+  payload: Appointment | Patient | Professional;
+}
+
 export interface ScheduleVersion {
   version: string; // e.g. "v1.4"
   major: number;
@@ -209,7 +319,11 @@ export interface Clinic {
   careLinks: CareLink[];
   appointments: Appointment[];
   proposals: OptimizationProposal[];
+  optimizationRuns: OptimizationRun[];
   pendingIssues: PendingIssue[];
+  importBatches: ImportBatch[];
+  members: ClinicMember[];
+  deletedItems: DeletedItem[];
   scheduleVersion: ScheduleVersion;
   auditLog: AuditEvent[];
 }
