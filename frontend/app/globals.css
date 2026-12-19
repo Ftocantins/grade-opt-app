@@ -32,6 +32,8 @@
   --color-blue: #6bb1ff;
   --color-honeydew: #f2f8de;
   --color-lavender: #d4c2ff;
+  --color-apricot: #fdebd6;
+  --color-sage: #dcf2e9;
 
   /* Semantic statuses (for text/icon on light surfaces) */
   --color-success: #1f6c57;
@@ -85,6 +87,8 @@
   --color-accent-blue: var(--color-blue);
   --color-honeydew: var(--color-honeydew);
   --color-lavender: var(--color-lavender);
+  --color-apricot: var(--color-apricot);
+  --color-sage: var(--color-sage);
   --color-success: var(--color-success);
   --color-warning: var(--color-warning);
   --color-error: var(--color-error);
@@ -273,4 +277,55 @@ details.faq-item > summary::-webkit-details-marker {
 /* Form invalid state only after interaction (Baseline Widely Available) */
 input:user-invalid {
   border-color: var(--color-error);
+}
+
+/* Workspace native <dialog> — centered command search / modal */
+dialog.workspace-modal-dialog {
+  margin: auto;
+  padding: 0;
+  width: min(38rem, calc(100vw - 2rem));
+  max-height: min(82dvh, 42rem);
+  border: 1px solid var(--color-rule);
+  border-radius: 1.5rem;
+  background-color: var(--color-white);
+  color: var(--color-ink);
+  box-shadow: var(--shadow-floating);
+  overflow: hidden;
+}
+
+dialog.workspace-modal-dialog::backdrop {
+  background-color: rgba(16, 56, 47, 0.36);
+  backdrop-filter: blur(2px);
+}
+
+/* Workspace native <dialog> — left-anchored mobile sidebar drawer */
+dialog.workspace-drawer-dialog {
+  margin: 0;
+  margin-right: auto;
+  padding: 0;
+  width: min(19rem, 86vw);
+  height: 100dvh;
+  max-height: 100dvh;
+  border: 0;
+  border-right: 1px solid var(--color-rule);
+  background-color: var(--color-canvas);
+  color: var(--color-ink);
+  box-shadow: 8px 0 32px rgba(16, 56, 47, 0.14);
+}
+
+dialog.workspace-drawer-dialog::backdrop {
+  background-color: rgba(16, 56, 47, 0.36);
+  backdrop-filter: blur(2px);
+}
+
+/* Schedule drag-and-drop visual target */
+.schedule-drop-target {
+  border: 2px dashed var(--color-primary);
+  background-color: rgba(228, 244, 237, 0.85);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .schedule-drop-target {
+    transition: background-color 120ms ease, border-color 120ms ease;
+  }
 }

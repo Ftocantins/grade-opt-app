@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Info } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 
 export const metadata: Metadata = {
   title: "Entrar na sua conta",
@@ -79,6 +79,25 @@ export default function LoginPage() {
           Entrar (indisponível na prévia)
         </Button>
       </form>
+
+      <div className="mt-6 rounded-[22px] border border-primary/25 bg-stage-base/45 p-5">
+        <p className="text-xs font-semibold tracking-[0.04em] text-primary uppercase">
+          Protótipo pós-login (dados sintéticos)
+        </p>
+        <p className="mt-1.5 text-xs leading-relaxed text-secondary">
+          Explore o dashboard, a configuração inicial e a agenda semanal
+          interativa com clínicas fictícias — sem enviar credenciais nem
+          acessar dados reais.
+        </p>
+        <ButtonLink
+          href="/app"
+          variant="outline"
+          size="compact"
+          className="mt-4 w-full bg-surface"
+        >
+          Explorar protótipo autenticado
+        </ButtonLink>
+      </div>
 
       <p className="mt-6 border-t border-rule/75 pt-5 text-center text-sm text-secondary">
         Ainda não tem conta?{" "}
