@@ -27,7 +27,7 @@ describe("DashboardView", () => {
     expect(
       screen.getByText(/Sua estrutura base está pronta/i)
     ).toBeInTheDocument();
-    expect(screen.getByText(/Sem base calculável/i)).toBeInTheDocument();
+    expect(screen.getByText(/Sem base calculável de ocupação ou horas vagas/i)).toBeInTheDocument();
   });
 
   it("renders KPIs and pending items for active clinic", () => {

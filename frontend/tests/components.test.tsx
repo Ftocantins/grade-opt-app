@@ -16,8 +16,13 @@ describe("SavingsCalculator", () => {
       screen.getByRole("button", { name: /Preencher exemplo ilustrativo/i })
     );
 
-    expect(screen.getByText(/10 h\/mês/i)).toBeInTheDocument();
-    expect(screen.getByText(/500,00/)).toBeInTheDocument();
+    expect(
+      screen.getByText("Horas administrativas potencialmente liberadas por mês")
+        .nextElementSibling
+    ).toHaveTextContent("10 h/mês");
+    expect(
+      screen.getByText("Estimativa bruta mensal").nextElementSibling
+    ).toHaveTextContent("500,00");
   });
 
   it("shows validation error when scenario hours exceed current hours", () => {

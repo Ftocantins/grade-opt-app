@@ -97,14 +97,25 @@ export function ScheduleSidePanel({
     clinic.professionals[0]?.id ?? ""
   );
 
+  const {
+    id: appointmentId,
+    day: appointmentDay,
+    hour: appointmentHour,
+    professionalId: appointmentProfessionalId,
+  } = selectedAppointment ?? {};
+
   useEffect(() => {
     setFeedback(null);
-    if (selectedAppointment) {
-      setEditDay(selectedAppointment.day);
-      setEditHour(selectedAppointment.hour);
-      setEditProfId(selectedAppointment.professionalId);
+    if (
+      appointmentDay !== undefined &&
+      appointmentHour !== undefined &&
+      appointmentProfessionalId !== undefined
+    ) {
+      setEditDay(appointmentDay);
+      setEditHour(appointmentHour);
+      setEditProfId(appointmentProfessionalId);
     }
-  }, [selectedAppointment?.id, selectedAppointment?.day, selectedAppointment?.hour, selectedAppointment?.professionalId]);
+  }, [appointmentId, appointmentDay, appointmentHour, appointmentProfessionalId]);
 
   useEffect(() => {
     setFeedback(null);
