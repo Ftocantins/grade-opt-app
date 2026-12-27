@@ -2,13 +2,80 @@
 
 Checkpoint 2026-12-27 · Dev scheduling · Product owner Fernando Tocantins
 
-## Resume here
+## Stage 2 plan
+
+2026-12-27 · PRD-01/02 v2.0 · Branch `PRD-01_02` from `development` at `6091e43e50ff206b5067fbe5124ffd0a26ef1dc1`. Bootstrap already committed on the base. Stage 1 complete. Fernando resolved Q1–Q12 in [D28–D40](../architecture/DECISIONS.md). **Implementation plan awaiting approval.** No implementation tasks complete. See [01](PRD-01.md), [02](PRD-02.md) and [contracts](../architecture/SHARED_CONTRACTS.md). Earlier checkpoints below are historical.
+
+Only verified purchases authorize initial registration in this batch. Test isolated synthetic purchases, block production registration and creation until genuine verification exists. PRD-03 adds invitation acceptance. PRD-04 counts real professionals across the subscription. PRD-14 owns live Stripe and subscription management. Keep clinical modules, production demo data, deployment, remote migrations and future PRDs outside this plan.
+
+### Execution and verification key
+
+Each row depends on the preceding executable row. Begin only after approval, one row per Stage 3 request. Use repository-root commands. Paths include proposed files to create during that task. Record exact command, outcome, applicable checklist items, migration IDs and omissions in each task commit or handoff. Never count an unavailable check as passed.
+
+| Key | Command and evidence |
+|---|---|
+| Local | Confirm Docker and disposable local project, then `supabase start` and `supabase status`. Record readiness without credentials. |
+| SQL | Only on confirmed disposable local data run `supabase db reset --local`, `supabase db lint --local --schema app --fail-on error` and `supabase test db --local`. Keep pgTAP cases under `supabase/tests/database/`. |
+| API | In an isolated Python 3.11 environment run `python3 -m pytest backend/tests -q`. Focus with `python3 -m pytest backend/tests -k auth -q`, `python3 -m pytest backend/tests -k eligibility -q` or `python3 -m pytest backend/tests -k clinics -q` as indicated. |
+| UI | `pnpm --dir frontend lint`, `pnpm --dir frontend typecheck`, `pnpm --dir frontend test`. Add Vitest cases under `frontend/tests/` for each UI row. |
+| Build | `pnpm --dir frontend build`. Inspect protected route output for demo imports and controls. |
+| Browser | `pnpm --dir frontend exec playwright test` using isolated local API, Auth mail capture, desktop and mobile projects. Browser tests belong under `frontend/e2e/`. |
+| Git | Every task runs `git status --short --branch`, `git rev-parse HEAD`, `git diff --check`, then `git diff --cached --check` and `git diff --cached` after staging explicit owned paths. |
+
+Observed Python 3.11.5, Node 24.14.1, pnpm 10.33.0 and Supabase CLI 2.90.0. Docker and pytest executables exist. Runtime readiness is unverified. Root requirements list FastAPI, Uvicorn and OR-Tools. Backend manifests and CI are empty. Use root requirements, no uv workflow. API and Browser suites must be established in the indicated tasks. Existing Vitest coverage uses prototype data.
+
+### PRD-01 · Entry
+
+| Task | Paths and deliverable | Exit check |
+|---|---|---|
+| 01-D1a | `supabase/config.toml`, `supabase/migrations/`, `supabase/seed.sql` · initialize isolated CLI history with signup denied until gated | Local and disposable local reset reproduce clean baseline |
+| 01-D1b | `supabase/migrations/` · four app tables with estimate check, composite references and membership index | SQL · two synthetic accounts, valid links, invalid roles and out-of-range estimates |
+| 01-D2 | Same migration history · runtime grants, RLS and transaction-local scope | SQL · own, foreign, revoked and missing contexts, reused connection and denied writes |
+| 01-B1a | `requirements.txt`, `backend/app/main.py`, `backend/app/core/`, `backend/.env.example`, `backend/tests/` · configure FastAPI, SQL pool, settings, origin restrictions and test harness | Install with `python3 -m pip install -r requirements.txt` in isolated environment. API · startup and invalid settings |
+| 01-B1b | `backend/app/auth/`, `backend/app/core/` · verify bearer identity and normalize errors | API auth · signature, issuer, audience, expiry, rotation, anonymous and unconfirmed subjects, safe errors |
+| 01-B1c | `backend/app/eligibility/`, `supabase/config.toml`, `supabase/seed.sql`, `supabase/tests/` · local eligibility and allocation fixtures, Auth creation gate, confirmation binding, production denial | Local, SQL and API eligibility · test direct Auth signup, valid and mismatched purchases, immutable binding and production fixture rejection |
+| 01-B2 | `backend/app/api/`, `backend/app/services/` · scoped GET /me with remaining allowance | API · exact shape/order, zero memberships, no profile writes, eligibility outage and pooled isolation |
+| 01-W | Inapplicable · no workers, jobs or polling | Inspect API dependencies during 01-V |
+| 01-F1a | `frontend/lib/auth/`, `frontend/middleware.ts`, `frontend/.env.example`, `frontend/package.json`, `frontend/pnpm-lock.yaml` · compatible Supabase SSR and browser clients | UI and Build · request/response cookie refresh, callback allowlist and production configuration |
+| 01-F1b | `frontend/app/(auth)/`, `frontend/app/auth/confirm/` · signup, login, check-email, resend and deliberate verification | UI and Local · eligible signup and local mail round trip, generic feedback, consumed links and repeat submits |
+| 01-F2 | Same auth routes and `frontend/lib/auth/` · recovery, reset, logout, tab cleanup and bounded refresh | UI and Local · old/new password, lost recovery state, one refresh, retryable outage and two-tab logout |
+| 01-F3a | `frontend/app/(workspace)/layout.tsx`, `frontend/lib/api/`, `frontend/lib/auth/` · protected entry and scoped client | UI · no protected mount during checks, cache isolation, focus revocation and stale response cancellation |
+| 01-F3b | `frontend/app/(workspace)/app/`, `frontend/components/workspace/app-shell.tsx`, `frontend/lib/workspace/store.tsx` · route by membership, minimal selector, empty or unavailable pages throughout route tree | UI and Build · zero/one/many, explicit selector, forged links, skip link, no fixture imports or authority controls |
+| 01-V | `frontend/playwright.config.ts`, frontend manifest and lockfile, `frontend/e2e/` · establish browser coverage and record evidence | Local, SQL, API, UI, Build, Browser · all 12 checks in 01 §6, including real two-tab logout, browser Back and direct signup denial |
+
+### PRD-02 · Creation
+
+| Task | Paths and deliverable | Exit check |
+|---|---|---|
+| 02-D1 | `supabase/migrations/` · hours, btree_gist exclusion, receipt, audit and RLS | SQL · valid split days and noon, invalid hours, overlaps and duplicate receipts |
+| 02-D2a | Same migration history · restricted creation function and policies, no runtime execution grant until D2b | SQL · authorized test invocation commits required rows, absent scope and direct writes denied |
+| 02-D2b | Same history, local allocation fixture and `backend/tests/` · actor/key replay lock, subscription capacity lock, rollback and restricted execution | SQL and API clinics · race real connections on same key and distinct final-slot keys, changed payload, revoked replay, post-owner failure and full-capacity replay |
+| 02-B1 | `backend/app/schemas/` · strict request, normalization and field errors | API clinics · golden JSON, null/0/200, bad types, original indexes, touching intervals, duplicates and invalid zones |
+| 02-B2 | `backend/app/api/`, `backend/app/services/` · POST /clinics with commit before response | API clinics · 201/200/401/403/409/422/429/503, all plans, missing custom allowance, lost response and cross-account keys |
+| 02-W | Inapplicable · no worker or queue | Inspect creation dependencies during 02-V |
+| 02-F1 | `frontend/app/(workspace)/app/clinics/`, `frontend/components/workspace/app-shell.tsx` · cards and dropdown | UI · role-specific routing, allowance CTA, switching with stale preference and no clinical figures |
+| 02-F2a | `frontend/components/workspace/onboarding-wizard.tsx`, `frontend/lib/workspace/` · identity, estimate stepper, searchable zones and scoped draft | UI · typing, arrows, validation, Back, reload, account change and storage failure |
+| 02-F2b | `frontend/components/workspace/availability-grid.tsx`, wizard and `frontend/lib/workspace/` · adapt interaction and normalize intervals | UI and Browser · 91 cells, drag, touch, keyboard, shortcuts, noon, gaps, 10/7 interval examples and identical mobile payloads |
+| 02-F3a | Wizard and `frontend/lib/api/` · freeze submission and handle retries | UI and API clinics · double-click, 15-second timeout, reload, 401, 409, 422 and lost draft |
+| 02-F3b | `frontend/app/(workspace)/app/[clinicId]/dashboard/page.tsx`, `frontend/components/workspace/dashboard-view.tsx` and wizard · committed navigation recovery | UI and Browser · GET-only retry, revoked result, current role on replay and empty dashboard |
+| 02-V | `backend/tests/`, `supabase/tests/database/`, `frontend/e2e/` · combined acceptance evidence | Local, SQL, API, UI, Build, Browser · all 16 checks in 02 §6 plus all 12 in 01. Preserve the original 9 + 12 scenarios with revised expectations. |
+
+### Rollback and handoff
+
+- Documentation and code tasks can be reverted individually in reverse dependency order after review. Restore manifests with lockfiles. Never re-enable prototype access or unrestricted signup as fallback.
+- Data tasks rebuild only disposable local databases. Preserve applied migrations and use corrective forward migrations for any shared history. Check actual remote history before future authorized integration.
+- For eligibility failures disable registration and new creation. Preserve confirmed account recovery. For creation failures roll back allocations and writes together. Keep committed receipts and recover through authorized replay or GET after confirmation.
+- During verification record wireflow discrepancies. Reconcile WIREFLOW.md in Stage 5. No production rollout until live verification, provider settings and required review are complete.
+
+Next prompt after explicit approval — “I approve the Stage 2 plan. Record approval and run Stage 3 only for 01-D1a on PRD-01_02. Verify the isolated local baseline, commit only passing task changes and stop.”
+
+## Historical checkpoint · Before Stage 1
 
 Step 1 audit completed for the whole prototype. Fernando answered Q1–Q5. Step 2 produced PRD-01.md and PRD-02.md version 1.0 as specifications. No implementation, migrations, deployment or runtime testing has occurred in this task. Next recommended specification is **PRD-03 · Users, invitations and permissions**. Do not assume PRD-01 or PRD-02 have shipped. Verify repository state before coding.
 
 Read this record, the latest WIREFLOW.md, GradeLeve_Ultimate_Architecture_Map(1).md and dependent PRDs. The audit baseline was frontend e5e7363 on 27 December 2026 (23 pages, five dialogs) and architecture dated 26 December 2026. Wireflow describes synthetic local behavior. Architecture describes the target. Neither establishes deployment. Later explicit user decisions take precedence. Flag conflicts with existing migrations instead of silently rewriting them.
 
-## Decisions confirmed by Fernando
+### Decisions confirmed by Fernando
 
 | Question | Decision | Where it matters |
 |---|---|---|
@@ -33,17 +100,17 @@ Read status immediately, then every three seconds while visible and active. Avoi
 
 At review, [Supabase messages](https://supabase.com/docs/guides/platform/manage-your-usage/realtime-messages) included 2M Free and 5M Pro per billing cycle. [Peak connections](https://supabase.com/docs/guides/platform/manage-your-usage/realtime-peak-connections) included 200 Free and 500 Pro. Recheck current pricing before budgeting. [Broadcast setup](https://supabase.com/docs/guides/realtime/subscribing-to-database-changes).
 
-## Architecture to preserve
+### Architecture to preserve
 
 Next.js and TypeScript on Vercel, pt-BR UI. Supabase Auth and PostgreSQL with CLI migrations. Railway hosts FastAPI and a private worker. Business requests go through FastAPI. Verified identity, action permission, transaction-local scope, restricted SQL roles and RLS protect each tenant. Up to three active Gerentes per clinic. Stripe only for billing. Durable queue required for slow work, Supabase Queues/PGMQ proposed, no Redis dependency. CP-SAT computes independently validated proposals. One dated week initially. AI can prepare drafts and explain authorized information. No autonomous SQL or publication.
 
-## Current contracts and proposed defaults
+### Current contracts and proposed defaults
 
 PRD-01 owns GET /me, identity, error envelope, protected routes and app.profiles, clinics, clinic_memberships and membership_permissions. PRD-02 adds POST /clinics, clinic_hours, clinic_creation_receipts and audit_events. No worker in either. Clinic creator becomes Gestor atomically. Existing users can create another clinic. PRD-03 must extend the permission vocabulary and define invitation acceptance without replacing these contracts.
 
 Defaults proposed by the author, subject to revision — email/password and confirmation, eight-character minimum or stronger provider policy, fresh-session selector, per-tab preferences, no seeded clinical records or artificial version, optional address/size/institutional email, shared shift template, default America/Sao_Paulo, duplicate names allowed and actor-scoped idempotency. Review exact limits and defaults in the PRDs. These are separate from Fernando’s five answers.
 
-## Audit findings and remaining sequence
+### Audit findings and remaining sequence
 
 | PRD | Feature and unresolved work | Depends on |
 |---|---|---|
@@ -67,7 +134,7 @@ Enforce authorization and emit audit events from the first relevant write. Later
 
 Keep queued/running/completed/failed separate from solver outcomes full_admission, counter_offer, manager_action, insufficient_patient_time, no_permitted_repair and undetermined. Proposal state is independent. Never label a timeout infeasible. Recheck schedule and input revisions even when the calendar appears unchanged.
 
-## Working agreement for future chats
+### Working agreement for future chats
 
 1. For new unresolved features compare wireflow and architecture, report UI gaps, missing rules and up to five decision questions. Pause before drafting if answers are needed. Never reopen confirmed answers without new evidence.
 2. Deliver Markdown with goal and non-goals, screen-to-logic table, required states, Mermaid sequence, exact JSON and database/RLS contracts, Given/When/Then checklist and single-session tasks ordered Data → Backend → Worker → Frontend → Verify. Explicitly mark unused layers.

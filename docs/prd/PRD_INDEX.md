@@ -2,7 +2,7 @@
 
 Governance v1.0 · 2026-12-27 · Owner Fernando Tocantins
 
-**Next implementation cycle** — PRD-01 then PRD-02 on `PRD-01_02` from `development`. Start with [Stage 1](../cycle.md) and stop for the gap audit. The next specification batch is 03 and 04. No development status has been inferred from the prototype.
+**Active implementation cycle** — 01/02 Stage 2 on PRD-01_02. Q1–Q12 resolved. [Plan](memory_prd.md#stage-2-plan) awaiting approval. Next specification batch remains 03 and 04.
 
 [Memory](memory_prd.md) · [Shared contracts](../architecture/SHARED_CONTRACTS.md) · [Decisions](../architecture/DECISIONS.md) · [Cycle](../cycle.md)
 
@@ -12,10 +12,10 @@ Dependencies are the minimum recorded in memory. A batch groups work for review.
 
 | Batch | PRD | Scope | Requires | Spec | Delivery | Evidence |
 |---|---|---|---|---|---|---|
-| 1 | [01](PRD-01.md) | Authentication and protected entry | Supabase Auth | 1.0 draft | Unverified | — |
-| 1 | [02](PRD-02.md) | Selection, onboarding and first Gestor | 01 | 1.0 draft | Unverified | — |
-| 2 | 03 | Invitations, users and permissions | 02 | — | Planned | — |
-| 2 | 04 | Specialties, staff capacity, availability and hours | 02 | — | Planned | — |
+| 1 | [01](PRD-01.md) | Purchase-gated registration and protected entry | Supabase Auth | 2.0 draft | Unverified | [Stage 2](memory_prd.md#stage-2-plan) |
+| 1 | [02](PRD-02.md) | Capacity-checked onboarding, weekly grid and first Gestor | 01 | 2.0 draft | Unverified | [Stage 2](memory_prd.md#stage-2-plan) |
+| 2 | 03 | Invitation eligibility, automatic Gerente linking, users and permissions | 02 | — | Planned | — |
+| 2 | 04 | Specialties, subscription-wide professional limits, availability and hours | 02 | — | Planned | — |
 | 3 | 05 | Patients, demand and care links | 04 | — | Planned | — |
 | 3 | 06 | Dated weekly schedule and manual changes | 05 | — | Planned | — |
 | 4 | 07 | Admission and optimization worker | 06 | — | Planned | — |
@@ -25,7 +25,7 @@ Dependencies are the minimum recorded in memory. A batch groups work for review.
 | 6 | 11 | Global search and assistant | 05 | — | Planned | — |
 | 6 | 12 | Internal notifications | 03 | — | Planned | — |
 | 6 | 13 | Patient and guardian portal, requests | 06, 12 | — | Planned | — |
-| 7 | 14 | Stripe subscriptions and entitlements | 02 | — | Planned | — |
+| 7 | 14 | Live purchase verification, Stripe subscriptions and lifecycle | 02 | — | Planned | — |
 | 7 | 15 | Audit UI, deletion and recovery | 06 | — | Planned | — |
 
 ## Dependency map
@@ -60,4 +60,4 @@ flowchart TD
 
 ## Active handoff
 
-Initial baseline only. Source versions 01 and 02 v1.0, memory checkpoint 2026-12-27. No branch, commit, migration or passing tests verified. Compare against the actual checkout before making changes. First check the table-count discrepancy and the zero-membership handoff in the [decision log](../architecture/DECISIONS.md).
+Stage 2 baseline at `6091e43e50ff206b5067fbe5124ffd0a26ef1dc1` on `PRD-01_02`. No implementation or acceptance evidence yet. 01/02 use local synthetic purchases only. PRD-14 is a production registration prerequisite, outside the local implementation dependency graph. PRD-03 adds invitation acceptance. PRD-04 measures actual professionals. No later batch is authorized by this plan.

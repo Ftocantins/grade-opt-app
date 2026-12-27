@@ -37,7 +37,7 @@ Read with [contracts](SHARED_CONTRACTS.md), [index](../prd/PRD_INDEX.md) and [me
 | D20 | Stripe only, clinic-level entitlements | Reconcile verified deduplicated events. Redirects never grant access. Billing rights remain independent of clinical authorization |
 | D21 | Data minimization and early audit | Use synthetic tests, exclude secrets and clinical payloads from logs. Verify recovery, retention and provider handling before real data. Keep audit, backups and trash policies distinct |
 
-## PRD defaults · Draft
+## PRD defaults · Historical drafts superseded below
 
 | ID | Proposed resolution | Reason and consequence |
 |---|---|---|
@@ -48,7 +48,7 @@ Read with [contracts](SHARED_CONTRACTS.md), [index](../prd/PRD_INDEX.md) and [me
 | D26 | 02 · Actor-scoped idempotent POST, restricted database function, one receipt and one audit | Lost responses must not duplicate clinics. Revalidate current access on replay, keep receipt for clinic lifetime in this slice |
 | D27 | 01–02 · Synchronous requests and per-user tab draft | No queue or live stream on entry. Disclose in-memory fallback. Clear drafts on account change and sign-out |
 
-## Open items and reconciliation
+## Original reconciliation notes · See D28–D40 for 01–02
 
 - **01-D1** says five app tables. The schema lists four app tables and provider-managed auth.users. Use the four named app tables as the proposed correction. Check actual migrations and reconcile the task text before coding. Never create a fifth placeholder or take ownership of auth.users.
 - **01 → 02** shares one selector. 01 owns the protected boundary and minimal empty handoff. 02 completes the cards and wizard. Verify the zero-membership path across both. Confirm any remaining draft choices that affect UX, access or persistent data in the Stage 1 audit.
@@ -68,3 +68,23 @@ Alternatives, rationale and consequences
 Supersedes / superseded by
 Affected contracts, migrations, tests and commit or review reference
 ~~~
+
+## Fernando's resolutions · 2026-12-27 · Confirmed · PRD-01/02 v2.0
+
+These decisions supersede conflicting baseline text. The implementation plan remains pending review. Evidence comes from Fernando's Q1–Q12 answers during Stage 1 on PRD-01_02. See [contracts](SHARED_CONTRACTS.md) and [tasks and verification](../prd/memory_prd.md#stage-2-plan).
+
+| ID | Answer and resolution | Rationale, affected tasks and supersession |
+|---|---|---|
+| D28 | Q1 · 01 owns four application tables and 02 adds three. Supabase owns auth.users. | Avoid duplicate identity ownership. Resolves 01-D1 count and 02-D1 overlap. |
+| D29 | Q1 · 01 protects entry and supplies a minimal selector. 02 completes cards, switching and setup. | One route avoids redirect loops. Resolves 01-F3 and 02-F1 ownership. |
+| D30 | Q2 · Email/password, mandatory confirmation, at least eight characters or the stronger provider minimum, recovery and local logout. | Confirm D22 for 01-B1 and 01-F1/F2. Keep credentials with Auth. |
+| D31 | Q3 · Authorized deep links win. Auto-enter the only clinic. For several, use a valid tab preference or show the selector. Gestor opens dashboard, Gerente schedule. | Reduce single-clinic friction and preserve explicit choice. Supersedes D23 for 01-F3 and 02-F1. |
+| D32 | Q4 · Registration requires verified purchase eligibility or an invitation. The eligible purchaser becomes Gestor on creation. | Prevent open registration and unauthorized clinic creation. Supersedes D24 eligibility for 01-B1/F1 and 02-D2/B2. Duplicate names remain allowed. |
+| D33 | Q4 · Gestor invites Gerentes. Acceptance automatically links the verified recipient to the issuing clinic without a personal purchase. | Preserve D13 seat limits. PRD-03 owns issuing, acceptance and invitation eligibility. 01 reserves the boundary only. |
+| D34 | Q6 · Verify restricted synthetic purchases locally for 01/02. Block production registration pending real verification. | Exercise eligibility without live payments. PRD-14 owns Stripe and subscription lifecycle. Applies to 01-B1c and 02-D2. |
+| D35 | Q7, Q10 · Essencial 0–8 and Professional 9–20 each allow one clinic. Escala 21–40 allows three. Personalizado 41+ has a negotiated clinic limit. | A subscription may cover several clinics. Supersedes D20 single-clinic ownership, retaining Stripe only. 02-D2/B2 enforce clinic capacity. |
+| D36 | Q11 · Count professionals across the subscription. | Avoid multiplying capacity across clinics. PRD-04 enforces actual counts. PRD-14 supplies live entitlements. |
+| D37 | Q8, Q12 · Optional administrative professional estimate, integer 0–200 via typing or stepper. | Replace D25 size bands. Estimates cannot restrict onboarding. 01-D1, 02-B1/F2. |
+| D38 | Q5, Q9 · Independent hourly intervals per weekday Monday–Sunday from 07:00 to 20:00 including noon. | Support split schedules. Supersedes D25 shared template for 02-D1/B1/F2. Retain optional address and institutional email and default America/Sao_Paulo. |
+| D39 | Q5, Q9 · Start empty. Allow drag selection, keyboard and touch. Manhã selects 08:00–12:00 and Tarde 13:00–18:00. | Speed up common schedules while keeping exceptions editable. 02-F2b. |
+| D40 | Q5 · Confirm D26/D27 synchronous atomic creation, one audit, lifetime receipt, per-user tab drafts and safe retries. | Prevent duplicates and preserve recovery in 02-D2/B2/F3. No worker or seeded operational records. |
