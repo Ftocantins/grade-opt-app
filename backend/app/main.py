@@ -1,10 +1,13 @@
 from contextlib import asynccontextmanager
 
+import httpx2
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 
+from .auth.identity import Verifier
 from .core.config import Settings
 from .core.database import open_pool
+from .core.errors import error_response, install_errors
 
 
 def create_app() -> FastAPI:
@@ -13,8 +16,12 @@ def create_app() -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        with open_pool(settings) as pool:
+        with open_pool(settings) as pool, httpx2.Client(
+            headers={"apikey": settings.supabase_publishable_key.get_secret_value()},
+            timeout=5, follow_redirects=False, trust_env=False,
+        ) as client:
             app.state.pool = pool
+            app.state.verifier = Verifier(settings, client)
             yield
 
     app = FastAPI(title="GradeLeve", lifespan=lifespan)
@@ -24,10 +31,12 @@ def create_app() -> FastAPI:
         # CORS alone does not prevent simple cross-origin requests reaching a handler.
         sources = request.headers.getlist("origin")
         if sources and (len(sources) != 1 or sources[0] not in origins):
-            return Response(status_code=403, headers={"Cache-Control": "private, no-store"})
-        response = await call_next(request)
-        response.headers["Cache-Control"] = "private, no-store"
-        return response
+            return error_response(request, 403)
+        # Keep unexpected errors inside CORS so allowed clients can read the safe envelope.
+        try:
+            return await call_next(request)
+        except Exception:
+            return error_response(request, 500)
 
     app.add_middleware(
         CORSMiddleware,
@@ -36,4 +45,5 @@ def create_app() -> FastAPI:
         allow_headers=["Authorization", "Content-Type", "Idempotency-Key"],
         expose_headers=["Retry-After"],
     )
+    install_errors(app)
     return app

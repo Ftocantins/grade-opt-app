@@ -83,7 +83,11 @@ Verified empty gradeleve-local before `supabase db reset --local`. Both `supabas
 
 Local evidence — `python3 -m pip check` passed. With gradeleve-local running, `GRADELEVE_TEST_LOCAL_DB=1 python3 -m pytest backend/tests -q` passed 21 tests including two opt-in database tests. The test harness uses local CLI credentials only to check owner rejection and provision a temporary restricted login. Verified same-connection cleanup after commit and rollback and confirmed login removal. The disposable local reset, app schema lint and complete SQL suite above passed (44 pgTAP checks). No migrations changed.
 
-Next prompt — “Resume Stage 3 on PRD-01_02 for 01-B1b only. Implement bearer verification and safe API errors, run local regressions, commit only passing changes and stop.”
+01-B1b passed on PRD-01_02. Configure the exact Auth issuer, asymmetric algorithm (local ES256) and publishable key per `backend/.env.example`. Use the `CurrentUser` dependency in `backend/app/auth/identity.py` on future protected routes. It checks signed claims and confirms the same non-anonymous account and email through Auth /user per request. JWKS cache lifetime is five minutes per process with refresh on unknown key ID and a five-second repeated miss cooldown. Provider outages fail closed. Safe errors use a server-generated request UUID. Only test routes exercised the dependency. No /me or registration gate yet.
+
+Local evidence — `python3 -m pip check`, disposable `supabase db reset --local`, `supabase db lint --local --schema app --fail-on error`, `supabase test db --local` (44 checks) and `GRADELEVE_TEST_LOCAL_DB=1 python3 -m pytest backend/tests -q` (44 tests) passed. Password login returned email_provider_disabled on the closed local baseline. The integration test verified a real ES256 token using a locally generated one-time link for an existing synthetic account without sending mail. Key rotation used simulated JWKS. Verified fixture and temporary login cleanup. Keep registration closed until eligibility enforcement is ready.
+
+Next prompt — “Resume Stage 3 on PRD-01_02 for 01-B1c only. Implement the approved isolated local purchase eligibility and registration gate, run local regressions, commit only passing changes and stop.”
 
 ## Historical checkpoint · Before Stage 1
 

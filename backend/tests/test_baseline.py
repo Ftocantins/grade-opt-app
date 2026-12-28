@@ -106,3 +106,15 @@ def test_origin_allowlist():
         assert denied.status_code == 400
         assert "access-control-allow-origin" not in denied.headers
         assert client.get("/openapi.json", headers={"Origin": origin}).status_code == 403
+
+
+@pytest.mark.parametrize(("key", "value"), [
+    ("AUTH_ISSUER", "http://other.example.org/auth/v1"),
+    ("AUTH_ISSUER", "https://example.org/auth/v1?target=elsewhere"),
+    ("AUTH_ALGORITHM", "HS256"),
+    ("SUPABASE_PUBLISHABLE_KEY", "sb_secret_example"),
+])
+def test_reject_invalid_auth_configuration(monkeypatch, key, value):
+    monkeypatch.setenv(f"GRADELEVE_{key}", value)
+    with pytest.raises(ValidationError):
+        main.create_app()

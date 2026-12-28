@@ -1,3 +1,5 @@
+from typing import Literal
+
 from psycopg import ProgrammingError
 from psycopg.conninfo import conninfo_to_dict
 from pydantic import AnyHttpUrl, Field, SecretStr, field_validator
@@ -12,6 +14,27 @@ class Settings(BaseSettings):
     database_url: SecretStr
     allowed_origins: list[AnyHttpUrl] = Field(min_length=1)
     pool_size: int = Field(default=4, ge=1, le=16)
+    auth_issuer: AnyHttpUrl
+    auth_algorithm: Literal["ES256", "RS256"] = "ES256"
+    supabase_publishable_key: SecretStr
+
+    @field_validator("auth_issuer")
+    @classmethod
+    def validate_issuer(cls, issuer: AnyHttpUrl) -> AnyHttpUrl:
+        if (issuer.path != "/auth/v1" or issuer.username or issuer.password
+                or issuer.query is not None or issuer.fragment is not None
+                or "*" in str(issuer)
+                or (issuer.scheme != "https" and issuer.host not in LOOPBACK | {"[::1]"})):
+            raise ValueError("Expected the project's HTTPS Auth issuer or local Supabase")
+        return issuer
+
+    @field_validator("supabase_publishable_key")
+    @classmethod
+    def validate_key(cls, key: SecretStr) -> SecretStr:
+        value = key.get_secret_value()
+        if not value.startswith("sb_publishable_") or not value.isascii() or not value.isprintable():
+            raise ValueError("Expected a Supabase publishable key")
+        return key
 
     @field_validator("database_url")
     @classmethod
