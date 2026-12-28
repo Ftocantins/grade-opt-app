@@ -97,7 +97,11 @@ Evidence — disposable `supabase db reset --local`, `supabase db lint --local -
 
 Evidence — verified the empty unlinked gradeleve-local instance, ran `supabase db reset --local` with unchanged migrations 20261228131900 and 20261228132300, `supabase db lint --local --schema app,local_purchases --fail-on error` (clean) and `supabase test db --local` (54 passed). `GRADELEVE_TEST_LOCAL_DB=1 .venv/bin/python -m pytest backend/tests -q --tb=short` passed all 51 tests with signup closed. Verified fixture and login cleanup. `.venv/bin/python -m pip check` passed. No frontend or hosted changes.
 
-Next prompt — “Resume Stage 3 on PRD-01_02 for 01-F1a only. Implement the Supabase SSR and browser clients and middleware, run the planned frontend checks, commit only passing task changes and stop.”
+01-F1a passed on PRD-01_02. Supabase SSR 0.12.7 and supabase-js 2.121.0 are pinned. Middleware refreshes request and response cookies and forwards cache headers. The browser leaves link verification to a deliberate action. Configure the three public Auth values in frontend/.env.example before building. Invalid configuration fails closed when Auth runs. Production requires HTTPS and the configured /auth/confirm endpoint. Hosted settings remain unchanged.
+
+Evidence — `pnpm --dir frontend lint`, `pnpm --dir frontend typecheck`, `pnpm --dir frontend test` (43 passed including SDK refresh against simulated Auth) and `NEXT_PUBLIC_SITE_URL=https://site.example.org NEXT_PUBLIC_SUPABASE_URL=https://project.supabase.co NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_test pnpm --dir frontend build` passed. Build inspection found prototype fixtures and role/reset controls still bundled. Protected entry and prototype removal remain in 01-F3a/b. No live Auth or mail round trip in this task.
+
+Next prompt — “Resume Stage 3 on PRD-01_02 for 01-F1b only. Implement signup, login, check-email, resend and deliberate confirmation. Run the planned frontend and isolated local Auth checks, commit only passing changes and stop.”
 
 ## Historical checkpoint · Before Stage 1
 
