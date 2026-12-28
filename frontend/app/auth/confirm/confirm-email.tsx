@@ -8,12 +8,15 @@ import { useEntry } from "@/app/(auth)/use-entry";
 export function ConfirmEmail() {
   const entry = useEntry();
   const hash = useRef<string | null>(null);
+  const [recovery, setRecovery] = useState(false);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
     if (hash.current !== null) return;
     const params = new URLSearchParams(window.location.search);
-    hash.current = params.get("type") === "email" ? params.get("token_hash") ?? "" : "";
+    const type = params.get("type");
+    setRecovery(type === "recovery");
+    hash.current = type === "email" || type === "recovery" ? params.get("token_hash") ?? "" : "";
     window.history.replaceState(null, "", "/auth/confirm");
     setReady(true);
   }, []);
@@ -23,20 +26,21 @@ export function ConfirmEmail() {
     return (
       <>
         <h1 role="alert" className="type-heading-sm">Link inválido ou expirado.</h1>
-        <Link href="/check-email" className="mt-6 inline-block text-primary underline">Solicitar novo e-mail</Link>
+        <Link href={recovery ? "/forgot-password" : "/check-email"} className="mt-6 inline-block text-primary underline">Solicitar novo e-mail</Link>
       </>
     );
   }
   return (
     <>
-      <h1 className="type-heading-sm">Confirme seu e-mail</h1>
+      <h1 className="type-heading-sm">{recovery ? "Redefina sua senha" : "Confirme seu e-mail"}</h1>
       <p className="my-5 text-sm text-secondary">
-        Confirme apenas se você solicitou a criação desta conta no GradeLeve.
+        {recovery ? "Continue apenas se você solicitou a alteração da senha."
+          : "Confirme apenas se você solicitou a criação desta conta no GradeLeve."}
       </p>
       {entry.error && <p role="alert">{entry.error}</p>}
       <Button className="w-full" disabled={entry.disabled} onClick={() => {
-        if (hash.current) void entry.submit({ kind: "verify", hash: hash.current });
-      }}>Confirmar e-mail</Button>
+        if (hash.current) void entry.submit({ kind: recovery ? "verifyRecovery" : "verify", hash: hash.current });
+      }}>{recovery ? "Continuar para redefinir senha" : "Confirmar e-mail"}</Button>
       <p aria-live="polite">{entry.status}</p>
     </>
   );

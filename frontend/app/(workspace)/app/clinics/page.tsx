@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { LogoutButton } from "@/lib/auth/session-boundary";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, Building2, Plus } from "lucide-react";
 import { GradeLeveLogo } from "@/components/brand/gradeleve-logo";
@@ -25,6 +26,7 @@ export default function ClinicsSelectorPage() {
           <Link href="/" aria-label="GradeLeve — Página inicial">
             <GradeLeveLogo variant="light" />
           </Link>
+          <LogoutButton />
           <Link
             href="/"
             className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-3 text-sm font-medium text-secondary hover:bg-stone hover:text-ink"

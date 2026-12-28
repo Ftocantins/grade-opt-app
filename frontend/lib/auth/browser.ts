@@ -7,10 +7,11 @@ import { authConfig } from "./config";
 const delays = new Map<string, number>();
 
 export function retryDelay(operation: string) {
-  return delays.get(operation === "login" ? "token" : operation) ?? 60;
+  const endpoints: Record<string, string> = { login: "token", reset: "user", recovery: "recover" };
+  return delays.get(endpoints[operation] ?? operation) ?? 60;
 }
 
-const authFetch: typeof fetch = async (input, init) => {
+export const authFetch: typeof fetch = async (input, init) => {
   const response = await fetch(input, init);
   if (response.status === 429) {
     const operation = new URL(response.url).pathname.split("/").pop();

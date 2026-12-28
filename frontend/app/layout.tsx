@@ -1,3 +1,4 @@
+import { SessionBoundary } from "@/lib/auth/session-boundary";
 import type { Metadata, Viewport } from "next";
 import { GeistSans } from "geist/font/sans";
 import "@fontsource/libre-caslon-display/400.css";
@@ -44,7 +45,7 @@ export default function RootLayout({
         <a href="#conteudo-principal" className="skip-link">
           Pular para o conteúdo principal
         </a>
-        {children}
+        <SessionBoundary>{children}</SessionBoundary>
       </body>
     </html>
   );

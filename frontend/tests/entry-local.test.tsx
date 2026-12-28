@@ -2,6 +2,8 @@ import { it, vi, expect } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { EntryForm } from "@/app/(auth)/entry-form";
 import { randomUUID } from "node:crypto";
+import { resetPassword, canReset } from "../lib/auth/recovery";
+import { sessionRead, signOutLocal } from "../lib/auth/session";
 import { enter } from "../lib/auth/entry";
 
 const replace = vi.hoisted(() => vi.fn());
@@ -38,7 +40,7 @@ it.skipIf(!process.env.GRADELEVE_TEST_EMAIL)("confirms an eligible local purchas
   const blocked = await enter(login);
   check(blocked.state === "error" && blocked.code === "confirmation_required", "unconfirmed login blocked");
 
-  async function mail() {
+  async function mail(type = "email") {
     const base = "http://127.0.0.1:55324/api/v1";
     const inbox = await (await fetch(base + "/messages")).json();
     const message = inbox.messages.find((item: { To: { Address: string }[] }) => item.To[0]?.Address === email);
@@ -46,7 +48,7 @@ it.skipIf(!process.env.GRADELEVE_TEST_EMAIL)("confirms an eligible local purchas
     const { HTML } = await (await fetch(base + "/message/" + message.ID)).json();
     const link = new URL(HTML.match(/href="([^"]+)"/)[1].replaceAll("&amp;", "&"));
     const hash = link.searchParams.get("token_hash");
-    if (link.origin !== site || link.pathname !== "/auth/confirm" || link.searchParams.get("type") !== "email"
+    if (link.origin !== site || link.pathname !== "/auth/confirm" || link.searchParams.get("type") !== type
         || !hash) throw new Error("Incorrect local confirmation URL");
     return hash;
   }
@@ -60,4 +62,31 @@ it.skipIf(!process.env.GRADELEVE_TEST_EMAIL)("confirms an eligible local purchas
   const reused = await enter({ kind: "verify", hash });
   check(reused.state === "error" && reused.code === "invalid_link", "consumed link denied");
   check((await enter(login)).state === "authenticated", "confirmed login");
-}, 30000);
+
+  check((await signOutLocal()).state === "signed_out", "local logout");
+  for (const address of [denied, email]) {
+    check((await enter({ kind: "recovery", email: address })).state === "email_sent", "generic recovery");
+  }
+  const recovery = await mail("recovery");
+  const newPassword = randomUUID();
+  check(!canReset(), "no reset before verification");
+  check((await enter({ kind: "verifyRecovery", hash: recovery })).state === "recovery_verified", "verified recovery");
+  check(canReset(), "reset enabled in verifying document");
+  check((await resetPassword(newPassword)).state === "password_updated", "password updated");
+  check(!canReset(), "reset state consumed");
+  check((await signOutLocal()).state === "signed_out", "post-reset logout");
+  const replay = await enter({ kind: "verifyRecovery", hash: recovery });
+  check(replay.state === "error" && replay.code === "invalid_link", "consumed recovery denied");
+  const old = await enter(login);
+  check(old.state === "error" && old.code === "invalid_credentials", "old password denied");
+  check((await enter({ ...login, password: newPassword })).state === "authenticated", "new password accepted");
+  let attempts = 0;
+  const refreshed = await sessionRead(async token => {
+    if (++attempts === 1) return new Response(null, { status: 401 });
+    return fetch("http://127.0.0.1:55321/auth/v1/user", {
+      headers: { apikey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, Authorization: "Bearer " + token },
+    });
+  });
+  check(refreshed.ok && attempts === 2, "single refresh with provider-verified retry");
+  check((await signOutLocal()).state === "signed_out", "new session signed out");
+}, 45000);

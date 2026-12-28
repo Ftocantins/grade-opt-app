@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { resetPassword } from "@/lib/auth/recovery";
+import { useLogout } from "@/lib/auth/session-boundary";
 import { enter, type EntryResult } from "@/lib/auth/entry";
 
 const messages = {
@@ -13,6 +15,7 @@ const messages = {
 };
 
 export function useEntry() {
+  const logout = useLogout();
   const router = useRouter();
   const lock = useRef(false);
   const [pending, setPending] = useState(false);
@@ -25,12 +28,14 @@ export function useEntry() {
     return () => clearTimeout(timer);
   }, [seconds]);
 
-  async function submit(action: Parameters<typeof enter>[0]) {
+  async function submit(action: Parameters<typeof enter>[0] | { kind: "reset"; password: string }) {
     if (lock.current || seconds) return;
     lock.current = true;
     setPending(true);
     setResult(undefined);
-    const outcome = await enter(action);
+    const outcome = action.kind === "reset" ? await resetPassword(action.password) : await enter(action);
+    if (outcome.state === "password_updated") return logout();
+    if (outcome.state === "recovery_verified") return router.replace("/reset-password");
     if (outcome.state === "authenticated") return router.replace("/app");
     if (outcome.state === "email_sent" && action.kind === "signup") {
       return router.replace("/check-email");

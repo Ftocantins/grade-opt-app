@@ -1,7 +1,10 @@
 import { authConfig } from "./config";
 import { browserClient, retryDelay } from "./browser";
+import { canReset, verifyRecovery } from "./recovery";
 
 type Action =
+  | { kind: "recovery"; email: string }
+  | { kind: "verifyRecovery"; hash: string }
   | { kind: "signup"; email: string; password: string; name: string }
   | { kind: "login"; email: string; password: string }
   | { kind: "resend"; email: string }
@@ -9,7 +12,7 @@ type Action =
 
 type Failure = "invalid_credentials" | "confirmation_required" | "invalid_link" | "invalid_input" | "unavailable";
 export type EntryResult =
-  | { state: "email_sent" | "authenticated" }
+  | { state: "email_sent" | "authenticated" | "recovery_verified" | "password_updated" | "signed_out" }
   | { state: "error"; code: Failure; retry_after_seconds: null }
   | { state: "error"; code: "rate_limited"; retry_after_seconds: number };
 
@@ -23,7 +26,23 @@ export async function enter(action: Action): Promise<EntryResult> {
         authConfig().url !== "http://127.0.0.1:55321")) {
       return failure("unavailable");
     }
+    if (action.kind === "verifyRecovery") {
+      const error = await verifyRecovery(action.hash);
+      if (!error && canReset()) return { state: "recovery_verified" };
+      if (error?.status === 429) {
+        return { state: "error", code: "rate_limited", retry_after_seconds: retryDelay("verify") };
+      }
+      return failure(error && (!error.status || error.status >= 500) ? "unavailable" : "invalid_link");
+    }
     const { auth } = browserClient();
+    if (action.kind === "recovery") {
+      const { error } = await auth.resetPasswordForEmail(action.email);
+      if (error?.status === 429) {
+        return { state: "error", code: "rate_limited", retry_after_seconds: retryDelay("recovery") };
+      }
+      if (error && (!error.status || error.status >= 500)) return failure("unavailable");
+      return { state: "email_sent" };
+    }
     const { data, error } = await (() => {
       switch (action.kind) {
         case "signup":

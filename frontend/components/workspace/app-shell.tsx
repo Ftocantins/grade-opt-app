@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { LogoutButton } from "@/lib/auth/session-boundary";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Building2,
@@ -412,6 +413,7 @@ export function AppShell({ clinic, children }: AppShellProps) {
           </div>
 
           <div className="flex items-center gap-2">
+            <LogoutButton />
             {/* Role preview toggle (D08/D09: Gestor vs Gerente) */}
             <div
               role="group"
