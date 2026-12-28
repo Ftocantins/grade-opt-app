@@ -96,3 +96,18 @@ it("refreshes an expired SDK session for downstream reads and the browser only o
   expect(next.cookies.getAll()).toEqual([]);
   expect(next.headers.get("x-middleware-request-cookie")).toBeNull();
 });
+
+it("redirects confirmed login and signup visits to the canonical app without overriding recovery", async () => {
+  const user = { id: "synthetic", email_confirmed_at: "2026-01-01", is_anonymous: false };
+  const session = { access_token: "test", refresh_token: "test", expires_at: 4_000_000_000, user };
+  const encoded = "base64-" + Buffer.from(JSON.stringify(session)).toString("base64url");
+  const headers = { cookie: `${cookie}=${encoded}` };
+  vi.mocked(fetch).mockImplementation(async () => Response.json(user));
+  for (const path of ["/login", "/sign-up"]) {
+    const response = await middleware(new NextRequest(site + path + "?next=https://other.example.org", { headers }));
+    expect(response.headers.get("location")).toBe(site + "/app");
+  }
+  for (const path of ["/login?expired=1", "/forgot-password", "/reset-password"]) {
+    expect((await middleware(new NextRequest(site + path, { headers }))).headers.get("location")).toBeNull();
+  }
+});

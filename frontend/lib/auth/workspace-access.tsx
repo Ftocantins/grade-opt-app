@@ -135,8 +135,9 @@ function AccessCheck({ clinicId, children }: { clinicId: string | null; children
 }
 
 export function WorkspaceAccess({ children }: { children: ReactNode }) {
-  const segment = usePathname().split("/")[2];
+  const pathname = usePathname();
+  const segment = pathname.split("/")[2];
   const clinicId = segment && segment !== "clinics" ? segment : null;
   // Change scope during render so the previous clinic cannot paint on navigation.
-  return <AccessCheck key={clinicId ?? ""} clinicId={clinicId}>{children}</AccessCheck>;
+  return <AccessCheck key={clinicId ?? pathname} clinicId={clinicId}>{children}</AccessCheck>;
 }

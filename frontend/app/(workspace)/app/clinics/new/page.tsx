@@ -1,32 +1,21 @@
+"use client";
+
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
-import { GradeLeveLogo } from "@/components/brand/gradeleve-logo";
-import { OnboardingWizard } from "@/components/workspace/onboarding-wizard";
+import { WorkspaceHeader } from "@/components/workspace/app-shell";
+import { useWorkspaceAccess } from "@/lib/auth/workspace-access";
 
-export default function NewClinicOnboardingPage() {
+export default function ClinicSetupPage() {
+  const { entry } = useWorkspaceAccess();
   return (
-    <div className="flex min-h-dvh flex-col bg-canvas text-ink">
-      <header className="border-b border-rule/75 bg-surface px-4 py-4 sm:px-8">
-        <div className="mx-auto flex max-w-[1000px] items-center justify-between gap-4">
-          <Link href="/app/clinics" aria-label="GradeLeve — Voltar às clínicas">
-            <GradeLeveLogo variant="light" />
-          </Link>
-          <Link
-            href="/app/clinics"
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-3 text-sm font-medium text-secondary hover:bg-stone hover:text-ink"
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            Voltar às clínicas
-          </Link>
-        </div>
-      </header>
-
-      <main
-        id="conteudo-principal"
-        className="mx-auto flex w-full max-w-[1000px] flex-1 items-center px-4 py-10 sm:px-8"
-      >
-        <OnboardingWizard />
+    <>
+      <WorkspaceHeader />
+      <main id="conteudo-principal" tabIndex={-1} className="mx-auto max-w-3xl space-y-5 px-5 py-12">
+        <h1 className="type-heading-sm">Configurar nova clínica</h1>
+        <p role="status">{entry.clinic_creation.allowed
+          ? "A configuração de novas clínicas estará disponível em breve."
+          : "Criação de clínica indisponível."}</p>
+        <Link href="/app/clinics" className="text-primary underline">Voltar para minhas clínicas</Link>
       </main>
-    </div>
+    </>
   );
 }

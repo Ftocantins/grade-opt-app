@@ -121,3 +121,14 @@ it("offers a new email for expired or consumed links", async () => {
   expect(screen.getByRole("link")).toHaveAttribute("href", "/check-email");
   expect(replace).not.toHaveBeenCalled();
 });
+
+it("continues a deep link after login without accepting arbitrary return URLs", async () => {
+  const route = "/app/22222222-2222-4222-8222-222222222222/schedule";
+  history.replaceState(null, "", "/login?expired=1#" + route);
+  auth.signInWithPassword.mockResolvedValue(confirmed);
+  render(<EntryForm kind="login" />);
+  fill(/E-mail/, email);
+  fill(/Senha/, password);
+  fireEvent.click(button());
+  await waitFor(() => expect(replace).toHaveBeenCalledWith(route));
+});

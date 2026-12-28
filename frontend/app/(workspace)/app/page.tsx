@@ -2,25 +2,15 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { useWorkspace } from "@/lib/workspace/store";
+import { useWorkspaceAccess } from "@/lib/auth/workspace-access";
+import { entryDestination } from "@/lib/workspace/routing";
 
 export default function AppEntryPage() {
+  const { entry } = useWorkspaceAccess();
   const router = useRouter();
-  const { activeClinicId, activeRole, hydrated } = useWorkspace();
-
   useEffect(() => {
-    if (!hydrated) return;
-    if (!activeClinicId) {
-      router.replace("/app/clinics");
-      return;
-    }
-    const targetSection = activeRole === "gerente" ? "schedule" : "dashboard";
-    router.replace(`/app/${activeClinicId}/${targetSection}`);
-  }, [hydrated, activeClinicId, activeRole, router]);
+    router.replace(entryDestination(entry));
+  }, [entry, router]);
 
-  return (
-    <div className="flex min-h-dvh items-center justify-center bg-canvas px-4 text-sm text-secondary">
-      Abrindo ambiente da clínica...
-    </div>
-  );
+  return <main id="conteudo-principal" tabIndex={-1} aria-busy="true" className="p-8">Verificando acesso…</main>;
 }

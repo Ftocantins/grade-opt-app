@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { resetPassword } from "@/lib/auth/recovery";
 import { useLogout } from "@/lib/auth/session-boundary";
 import { enter, type EntryResult } from "@/lib/auth/entry";
+import { loginDestination } from "@/lib/workspace/routing";
 
 const messages = {
   invalid_credentials: "Não foi possível entrar. Confira seus dados.",
@@ -36,7 +37,9 @@ export function useEntry() {
     const outcome = action.kind === "reset" ? await resetPassword(action.password) : await enter(action);
     if (outcome.state === "password_updated") return logout();
     if (outcome.state === "recovery_verified") return router.replace("/reset-password");
-    if (outcome.state === "authenticated") return router.replace("/app");
+    if (outcome.state === "authenticated") {
+      return router.replace(action.kind === "login" ? loginDestination(location.hash.slice(1)) : "/app");
+    }
     if (outcome.state === "email_sent" && action.kind === "signup") {
       return router.replace("/check-email");
     }

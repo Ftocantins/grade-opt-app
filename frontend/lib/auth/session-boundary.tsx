@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { loginDestination } from "@/lib/workspace/routing";
 import { signOutLocal, watchSession } from "./session";
 
 const Logout = createContext<() => void>(() => {});
@@ -38,7 +39,10 @@ export function SessionBoundary({ children }: { children: ReactNode }) {
       if (leaving.current) return;
       leaving.current = true;
       setState("pending");
-      window.location.replace(expired ? "/login?expired=1" : "/login");
+      const destination = loginDestination(location.pathname);
+      // Keep the internal path out of login request logs. Never copy the query.
+      const fragment = destination === "/app" ? "" : "#" + destination;
+      window.location.replace(expired ? "/login?expired=1" + fragment : "/login");
     }
     function ended() {
       if (/^\/(app(?:\/|$)|reset-password$)/.test(location.pathname)) leave(false);
