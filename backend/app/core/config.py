@@ -2,7 +2,7 @@ from typing import Literal
 
 from psycopg import ProgrammingError
 from psycopg.conninfo import conninfo_to_dict
-from pydantic import AnyHttpUrl, Field, SecretStr, field_validator
+from pydantic import AnyHttpUrl, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 LOOPBACK = {"localhost", "127.0.0.1", "::1"}
@@ -17,6 +17,19 @@ class Settings(BaseSettings):
     auth_issuer: AnyHttpUrl
     auth_algorithm: Literal["ES256", "RS256"] = "ES256"
     supabase_publishable_key: SecretStr
+    environment: Literal["production", "development", "test"] = "production"
+    local_purchases: bool = False
+
+    @model_validator(mode="after")
+    def restrict_local_purchases(self):
+        if self.local_purchases:
+            params = conninfo_to_dict(self.database_url.get_secret_value())
+            if (self.environment not in ("development", "test")
+                    or str(self.auth_issuer) != "http://127.0.0.1:55321/auth/v1"
+                    or params["host"] != "127.0.0.1" or params.get("port") != "55322"
+                    or params["dbname"] != "postgres"):
+                raise ValueError("Synthetic purchases require the isolated local GradeLeve stack")
+        return self
 
     @field_validator("auth_issuer")
     @classmethod

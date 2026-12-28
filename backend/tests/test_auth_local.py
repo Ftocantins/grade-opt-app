@@ -32,7 +32,6 @@ def test_local_supabase_access_token(monkeypatch):
         created.raise_for_status()
         subject = UUID(created.json()["id"])
         try:
-            # The local baseline disables password login alongside signup.
             # Generate a one-time link for the existing synthetic account without sending mail.
             link = client.post(issuer + "/admin/generate_link", headers=admin,
                                json={"type": "magiclink", "email": credentials["email"]})

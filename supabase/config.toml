@@ -22,14 +22,18 @@ sql_paths = ["./seed.sql"]
 enabled = true
 site_url = "http://127.0.0.1:3000"
 additional_redirect_urls = []
-# Keep account creation closed until the provider-side gate in 01-B1c.
+# Closed by default. Only the isolated CLI stack may opt in for fixture tests.
 enable_signup = false
 enable_anonymous_sign_ins = false
 minimum_password_length = 8
 
 [auth.email]
-enable_signup = false
+enable_signup = true
 enable_confirmations = true
+
+[auth.hook.before_user_created]
+enabled = true
+uri = "pg-functions://postgres/local_purchases/before_user_created"
 
 [auth.sms]
 enable_signup = false
