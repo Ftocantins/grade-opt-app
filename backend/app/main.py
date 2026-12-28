@@ -4,6 +4,7 @@ import httpx2
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 
+from .api.me import router as me_router
 from .auth.identity import Verifier
 from .core.config import Settings
 from .core.database import open_pool
@@ -21,10 +22,12 @@ def create_app() -> FastAPI:
             timeout=5, follow_redirects=False, trust_env=False,
         ) as client:
             app.state.pool = pool
+            app.state.settings = settings
             app.state.verifier = Verifier(settings, client)
             yield
 
     app = FastAPI(title="GradeLeve", lifespan=lifespan)
+    app.include_router(me_router)
 
     @app.middleware("http")
     async def restrict_origin(request: Request, call_next) -> Response:

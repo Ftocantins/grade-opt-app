@@ -111,7 +111,7 @@ def test_rotation_cache_and_expiry(api, monkeypatch):
     monkeypatch.setattr(identity, "monotonic", lambda: now)
     original = provider.token()
     for _ in range(2):
-        assert send(client, original).json() == {"id": SUB, "email": EMAIL}
+        assert send(client, original).json() == {"id": SUB, "email": EMAIL, "full_name": None}
     assert (provider.key_reads, provider.user_reads) == (1, 2)
     provider.keys = {"second": ec.generate_private_key(ec.SECP256R1())}
     assert send(client, provider.token("second")).status_code == 200
@@ -171,3 +171,14 @@ def test_unavailable_or_malformed_provider(api):
     provider.key_status = 200
     provider.user = {}
     check_error(send(client, provider.token()), 503, "unavailable")
+
+
+def test_me_requires_verified_bearer_and_no_input(api):
+    provider, client = api
+    check_error(client.get("/me"), 401, "unauthenticated")
+    headers = {"Authorization": "Bearer " + provider.token()}
+    check_error(client.get("/me?user_id=other", headers=headers), 400, "bad_request")
+    check_error(client.request("GET", "/me", headers=headers, json={"role": "gestor"}),
+                400, "bad_request")
+    provider.user["email_confirmed_at"] = None
+    check_error(client.get("/me", headers=headers), 401, "unauthenticated")

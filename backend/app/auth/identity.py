@@ -17,6 +17,7 @@ from ..core.config import Settings
 class Identity:
     id: UUID
     email: str
+    full_name: str | None = None
 
 
 class ProviderUser(BaseModel):
@@ -24,6 +25,7 @@ class ProviderUser(BaseModel):
     email: str
     email_confirmed_at: AwareDatetime | None = None
     is_anonymous: StrictBool
+    user_metadata: object = None
 
 
 class Verifier:
@@ -114,7 +116,11 @@ class Verifier:
         if (user.id != subject or user.is_anonymous or not user.email_confirmed_at
                 or not user.email or user.email != claims.get("email")):
             raise HTTPException(401)
-        return Identity(subject, user.email)
+        # Editable metadata supplies display text only, never account authority.
+        metadata = user.user_metadata
+        name = metadata.get("full_name") if isinstance(metadata, dict) else None
+        display = name.strip() if isinstance(name, str) else ""
+        return Identity(subject, user.email, display if 1 <= len(display) <= 120 else None)
 
 
 def current_user(

@@ -93,7 +93,11 @@ For isolated development only, verify the unlinked gradeleve-local target and re
 
 Evidence — disposable `supabase db reset --local`, `supabase db lint --local --schema app,local_purchases --fail-on error`, `supabase db advisors --local --level error --fail-on error`, unchanged local migration list and `supabase test db --local` (54 passed). With the override active, `SUPABASE_AUTH_ENABLE_SIGNUP=true GRADELEVE_TEST_LOCAL_DB=1 python3 -m pytest backend/tests -q` passed all 48 tests, including direct signup, provider confirmation using a local one-time link, forged metadata denial and immutable binding. Restored closed signup and reran without the override (48 passed, including signup_disabled for an eligible purchaser). Verified repeatable development seeding, cleanup and pip check. UI verification remains for the frontend tasks.
 
-Next prompt — “Resume Stage 3 on PRD-01_02 for 01-B2 only. Implement and test the scoped GET /me contract with remaining allowance, run local regressions, commit only passing changes and stop.”
+01-B2 passed on PRD-01_02. GET /me verifies the bearer identity, rejects query and body input and reads the optional profile, active memberships, enabled permissions and remaining capacity in one read-only repeatable-read transaction. Profile names take precedence over trimmed display metadata (1–120 characters). Metadata supplies no authority. Tests cover zero, one and multiple links, ordering ties, revocation, account isolation on a single reused connection, no profile writes and a simulated eligibility query failure (503) followed by recovery.
+
+Evidence — verified the empty unlinked gradeleve-local instance, ran `supabase db reset --local` with unchanged migrations 20261228131900 and 20261228132300, `supabase db lint --local --schema app,local_purchases --fail-on error` (clean) and `supabase test db --local` (54 passed). `GRADELEVE_TEST_LOCAL_DB=1 .venv/bin/python -m pytest backend/tests -q --tb=short` passed all 51 tests with signup closed. Verified fixture and login cleanup. `.venv/bin/python -m pip check` passed. No frontend or hosted changes.
+
+Next prompt — “Resume Stage 3 on PRD-01_02 for 01-F1a only. Implement the Supabase SSR and browser clients and middleware, run the planned frontend checks, commit only passing task changes and stop.”
 
 ## Historical checkpoint · Before Stage 1
 

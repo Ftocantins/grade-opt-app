@@ -18,16 +18,26 @@ def auth_environment(monkeypatch):
 
 
 @pytest.fixture(scope="module")
-def local_admin():
+def local_resources():
     if os.getenv("GRADELEVE_TEST_LOCAL_DB") != "1":
         pytest.skip("requires local Supabase")
-    _, admin = local_stack("test")
+    status, admin = local_stack("test")
     with admin:
-        yield admin
+        yield status, admin
 
 
 @pytest.fixture
-def local_app(local_admin, monkeypatch):
+def local_admin(local_resources):
+    return local_resources[1]
+
+
+@pytest.fixture
+def local_client(local_resources, local_admin, monkeypatch):
+    status, _ = local_resources
+    monkeypatch.setenv("GRADELEVE_AUTH_ISSUER", status["API_URL"] + "/auth/v1")
+    monkeypatch.setenv("GRADELEVE_SUPABASE_PUBLISHABLE_KEY", status["PUBLISHABLE_KEY"])
+    monkeypatch.setenv("GRADELEVE_ENVIRONMENT", "test")
+    monkeypatch.setenv("GRADELEVE_LOCAL_PURCHASES", "true")
     login = f"gradeleve_test_{uuid4().hex}"
     role = sql.Identifier(login)
     password = secrets.token_urlsafe(32)
@@ -44,8 +54,13 @@ def local_app(local_admin, monkeypatch):
         monkeypatch.setenv("GRADELEVE_POOL_SIZE", "1")
         monkeypatch.setenv("GRADELEVE_ALLOWED_ORIGINS", '["http://127.0.0.1:3000"]')
         app = create_app()
-        with TestClient(app):
-            yield app
+        with TestClient(app) as client:
+            yield client
         assert app.state.pool.closed
     finally:
         local_admin.execute(sql.SQL("DROP ROLE {}").format(role))
+
+
+@pytest.fixture
+def local_app(local_client):
+    return local_client.app

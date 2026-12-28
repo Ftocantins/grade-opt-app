@@ -52,9 +52,13 @@ def open_pool(settings: Settings) -> Iterator[ConnectionPool]:
 
 
 @contextmanager
-def user_transaction(pool: ConnectionPool, subject: UUID) -> Iterator[Connection]:
+def user_transaction(
+    pool: ConnectionPool, subject: UUID, *, read_only: bool = False
+) -> Iterator[Connection]:
     """Only pass the verified identity's subject, never a request parameter."""
     with pool.connection() as conn, conn.transaction():
+        if read_only:
+            conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
         conn.execute("SET LOCAL ROLE gradeleve_api")
         conn.execute("SELECT set_config('app.user_id', %s, true)", (str(subject),))
         yield conn
