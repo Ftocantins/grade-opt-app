@@ -75,7 +75,11 @@ Reproduction for this empty baseline only — check the local Docker context, pr
 
 01-D1b passed on PRD-01_02. Migration `20261228131900_shared_clinic_schema.sql` creates the four shared app tables, keys, constraints and membership lookup index. Verified the empty disposable gradeleve-local baseline before running `supabase db reset --local`. Both `supabase db lint --local --schema app --fail-on error` and `supabase test db --local` passed. All 21 pgTAP checks passed in `supabase/tests/database/shared_clinic_schema.test.sql`. Confirmed zero auth users and application rows after rollback. Grants, RLS and transaction-local scope remain pending.
 
-Next prompt — “Resume Stage 3 on PRD-01_02 for 01-D2 only. Implement and test restricted grants, RLS and transaction-local context locally. Commit only passing task changes and stop.”
+01-D2 passed on PRD-01_02. Migration `20261228132300_restrict_workspace_reads.sql` enables RLS on all four tables and limits `gradeleve_api` to scoped reads. This NOLOGIN role requires a separately provisioned restricted login with SET permission. After identity verification the API must use `SET LOCAL ROLE gradeleve_api` and parameterized `SELECT set_config('app.user_id', $1, true)` inside the read transaction. Only bind the verified subject. No login credentials or backend integration added here.
+
+Verified empty gradeleve-local before `supabase db reset --local`. Both `supabase db lint --local --schema app --fail-on error` and `supabase test db --local` passed. 44 checks across two files include 23 access checks in `supabase/tests/database/workspace_access.test.sql`. Verified fixture and test grant rollback. Tested connection reuse after commit in pgTAP and after rollback in a separate same-backend psql check. No application pool exists yet.
+
+Next prompt — “Resume Stage 3 on PRD-01_02 for 01-B1a only. Establish the approved FastAPI baseline and test harness, verify locally, commit only passing changes and stop.”
 
 ## Historical checkpoint · Before Stage 1
 
