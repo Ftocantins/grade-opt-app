@@ -79,7 +79,11 @@ Reproduction for this empty baseline only — check the local Docker context, pr
 
 Verified empty gradeleve-local before `supabase db reset --local`. Both `supabase db lint --local --schema app --fail-on error` and `supabase test db --local` passed. 44 checks across two files include 23 access checks in `supabase/tests/database/workspace_access.test.sql`. Verified fixture and test grant rollback. Tested connection reuse after commit in pgTAP and after rollback in a separate same-backend psql check. No application pool exists yet.
 
-Next prompt — “Resume Stage 3 on PRD-01_02 for 01-B1a only. Establish the approved FastAPI baseline and test harness, verify locally, commit only passing changes and stop.”
+01-B1a passed on PRD-01_02. From the root use Python 3.11 in an isolated environment with `python3 -m pip install -r requirements.txt`. Configure the variables in `backend/.env.example` and run `python3 -m uvicorn backend.app.main:create_app --factory`. Provision the restricted NOINHERIT login separately. The pool checks each connection, limits connections per process and applies the API role and verified UUID inside each user transaction. No permanent login was created. JWT verification and API error normalization remain in 01-B1b.
+
+Local evidence — `python3 -m pip check` passed. With gradeleve-local running, `GRADELEVE_TEST_LOCAL_DB=1 python3 -m pytest backend/tests -q` passed 21 tests including two opt-in database tests. The test harness uses local CLI credentials only to check owner rejection and provision a temporary restricted login. Verified same-connection cleanup after commit and rollback and confirmed login removal. The disposable local reset, app schema lint and complete SQL suite above passed (44 pgTAP checks). No migrations changed.
+
+Next prompt — “Resume Stage 3 on PRD-01_02 for 01-B1b only. Implement bearer verification and safe API errors, run local regressions, commit only passing changes and stop.”
 
 ## Historical checkpoint · Before Stage 1
 
