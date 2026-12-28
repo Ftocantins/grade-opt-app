@@ -2,7 +2,7 @@
 
 Governance v1.0 · 2026-12-27 · Owner Fernando Tocantins
 
-**Active implementation cycle** — 01/02 Stage 2 on PRD-01_02. Q1–Q12 resolved. [Plan](memory_prd.md#stage-2-plan) awaiting approval. Next specification batch remains 03 and 04.
+**Active implementation cycle** — 01/02 Stage 3 on PRD-01_02. Fernando approved the [plan](memory_prd.md#stage-2-plan) on 2026-12-28. Next specification batch remains 03 and 04.
 
 [Memory](memory_prd.md) · [Shared contracts](../architecture/SHARED_CONTRACTS.md) · [Decisions](../architecture/DECISIONS.md) · [Cycle](../cycle.md)
 
@@ -12,7 +12,7 @@ Dependencies are the minimum recorded in memory. A batch groups work for review.
 
 | Batch | PRD | Scope | Requires | Spec | Delivery | Evidence |
 |---|---|---|---|---|---|---|
-| 1 | [01](PRD-01.md) | Purchase-gated registration and protected entry | Supabase Auth | 2.0 draft | Unverified | [Stage 2](memory_prd.md#stage-2-plan) |
+| 1 | [01](PRD-01.md) | Purchase-gated registration and protected entry | Supabase Auth | 2.0 draft | In progress | [01-D1a](memory_prd.md#stage-3-handoff--2026-12-28) |
 | 1 | [02](PRD-02.md) | Capacity-checked onboarding, weekly grid and first Gestor | 01 | 2.0 draft | Unverified | [Stage 2](memory_prd.md#stage-2-plan) |
 | 2 | 03 | Invitation eligibility, automatic Gerente linking, users and permissions | 02 | — | Planned | — |
 | 2 | 04 | Specialties, subscription-wide professional limits, availability and hours | 02 | — | Planned | — |
@@ -60,4 +60,4 @@ flowchart TD
 
 ## Active handoff
 
-Stage 2 baseline at `6091e43e50ff206b5067fbe5124ffd0a26ef1dc1` on `PRD-01_02`. No implementation or acceptance evidence yet. 01/02 use local synthetic purchases only. PRD-14 is a production registration prerequisite, outside the local implementation dependency graph. PRD-03 adds invitation acceptance. PRD-04 measures actual professionals. No later batch is authorized by this plan.
+Stage 2 baseline at `6091e43e50ff206b5067fbe5124ffd0a26ef1dc1` on `PRD-01_02`. 01-D1a local baseline passed on 2026-12-28. Feature acceptance remains pending. 01/02 use local synthetic purchases only. PRD-14 is a production registration prerequisite, outside the local implementation dependency graph. PRD-03 adds invitation acceptance. PRD-04 measures actual professionals. No later batch is authorized by this plan.

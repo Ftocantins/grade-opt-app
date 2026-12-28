@@ -1,0 +1,1 @@
+-- Local reset baseline. Leave empty until synthetic eligibility fixtures in 01-B1c.

@@ -1,10 +1,10 @@
 # GradeLeve · PRD project memory
 
-Checkpoint 2026-12-27 · Dev scheduling · Product owner Fernando Tocantins
+Checkpoint 2026-12-28 · Dev scheduling · Product owner Fernando Tocantins
 
 ## Stage 2 plan
 
-2026-12-27 · PRD-01/02 v2.0 · Branch `PRD-01_02` from `development` at `6091e43e50ff206b5067fbe5124ffd0a26ef1dc1`. Bootstrap already committed on the base. Stage 1 complete. Fernando resolved Q1–Q12 in [D28–D40](../architecture/DECISIONS.md). **Implementation plan awaiting approval.** No implementation tasks complete. See [01](PRD-01.md), [02](PRD-02.md) and [contracts](../architecture/SHARED_CONTRACTS.md). Earlier checkpoints below are historical.
+2026-12-27 · PRD-01/02 v2.0 · Branch `PRD-01_02` from `development` at `6091e43e50ff206b5067fbe5124ffd0a26ef1dc1`. Bootstrap already committed on the base. Stage 1 complete. Fernando resolved Q1–Q12 in [D28–D40](../architecture/DECISIONS.md). **Fernando approved the Stage 2 plan at `8d3df0e` on 2026-12-28.** Stage 3 authorized for 01-D1a only. See [01](PRD-01.md), [02](PRD-02.md) and [contracts](../architecture/SHARED_CONTRACTS.md). Earlier checkpoints below are historical.
 
 Only verified purchases authorize initial registration in this batch. Test isolated synthetic purchases, block production registration and creation until genuine verification exists. PRD-03 adds invitation acceptance. PRD-04 counts real professionals across the subscription. PRD-14 owns live Stripe and subscription management. Keep clinical modules, production demo data, deployment, remote migrations and future PRDs outside this plan.
 
@@ -67,7 +67,13 @@ Observed Python 3.11.5, Node 24.14.1, pnpm 10.33.0 and Supabase CLI 2.90.0. Dock
 - For eligibility failures disable registration and new creation. Preserve confirmed account recovery. For creation failures roll back allocations and writes together. Keep committed receipts and recover through authorized replay or GET after confirmation.
 - During verification record wireflow discrepancies. Reconcile WIREFLOW.md in Stage 5. No production rollout until live verification, provider settings and required review are complete.
 
-Next prompt after explicit approval — “I approve the Stage 2 plan. Record approval and run Stage 3 only for 01-D1a on PRD-01_02. Verify the isolated local baseline, commit only passing task changes and stop.”
+### Stage 3 handoff · 2026-12-28
+
+01-D1a passed on PRD-01_02. Docker Desktop and Supabase CLI 2.90.0 started a fresh `gradeleve-local` project. Local API 55321, PostgreSQL 55322, shadow 55320 and mail capture 55324. No remote link, application migration or seed data. The CLI skips the empty migration directory marker. Signup stays disabled until 01-B1c.
+
+Reproduction for this empty baseline only — check the local Docker context, project ID and disposable database before reset. Run `supabase start` and `supabase status` without recording keys. Before and after `supabase db reset --local`, verify `supabase migration list --local` is empty and query local PostgreSQL for zero auth users, zero public tables and no app schema. Check Auth settings for disabled signup and no email auto-confirmation. A direct local POST to /auth/v1/signup with a synthetic address and generated password returned HTTP 422 `signup_disabled` both times. All checks passed. Schema and RLS tests belong to subsequent tasks.
+
+Next prompt — “Resume Stage 3 on PRD-01_02 for 01-D1b only. Verify the isolated local target, implement and test the four shared tables, commit only passing task changes and stop.”
 
 ## Historical checkpoint · Before Stage 1
 
