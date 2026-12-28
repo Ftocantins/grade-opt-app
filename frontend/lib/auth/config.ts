@@ -1,5 +1,5 @@
-function origin(value: string | undefined) {
-  if (!value || !URL.canParse(value)) return null;
+export function origin(value: string | undefined) {
+  if (!value || value.includes("*") || !URL.canParse(value)) return null;
   const url = new URL(value);
   const local = ["127.0.0.1", "localhost", "[::1]"].includes(url.hostname);
   if (value !== url.origin && value !== url.origin + "/") return null;

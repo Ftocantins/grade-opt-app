@@ -79,7 +79,7 @@ it("refreshes once and retries the read with the new token", async () => {
   auth.refreshSession.mockResolvedValue(session("second"));
   const read = vi.fn().mockResolvedValueOnce(response(401)).mockResolvedValueOnce(response(200));
   expect((await sessionRead(read)).status).toBe(200);
-  expect(read.mock.calls).toEqual([["first"], ["second"]]);
+  expect(read.mock.calls).toEqual([["first", "A"], ["second", "A"]]);
   expect(auth.refreshSession).toHaveBeenCalledTimes(1);
 });
 

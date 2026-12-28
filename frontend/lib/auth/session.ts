@@ -33,6 +33,9 @@ export function watchSession(onEnd: () => void) {
   const { data } = auth.onAuthStateChange((event, session) => {
     const switched = subject && session && session.user.id !== subject;
     subject = session?.user.id;
+    if (event === "SIGNED_IN" && !switched) {
+      window.dispatchEvent(new Event("gradeleve:signed-in"));
+    }
     if (event === "SIGNED_OUT" || switched) {
       forgetRecovery();
       clearAccountState();
@@ -74,17 +77,24 @@ function expired() {
 
 // For reads only. The API still verifies the bearer and authorizes each read.
 // A transport failure is retryable by the user and never signs them out.
-export async function sessionRead(read: (accessToken: string) => Promise<Response>): Promise<Response> {
+export async function sessionRead(
+  read: (accessToken: string, subject: string) => Promise<Response>,
+  signal?: AbortSignal,
+): Promise<Response> {
   const unavailable = () => new Response(null, { status: 503 });
   try {
     const { auth } = browserClient();
+    signal?.throwIfAborted();
     const { data: { session }, error } = await auth.getSession();
+    signal?.throwIfAborted();
     if (error && (!error.status || error.status >= 500 || error.status === 429)) return unavailable();
     if (!session || error) return expired();
-    const response = await read(session.access_token);
+    const response = await read(session.access_token, session.user.id);
+    signal?.throwIfAborted();
     if (response.status !== 401) return response;
 
     const refreshed = await auth.refreshSession();
+    signal?.throwIfAborted();
     if (refreshed.error) {
       const status = refreshed.error.status;
       return status === 400 || status === 401 || status === 403 ? expired() : unavailable();
@@ -92,7 +102,8 @@ export async function sessionRead(read: (accessToken: string) => Promise<Respons
     const next = refreshed.data.session;
     if (!next) return expired();
     if (next.user.id !== session.user.id) return new Response(null, { status: 401 });
-    const retry = await read(next.access_token);
+    const retry = await read(next.access_token, next.user.id);
+    signal?.throwIfAborted();
     return retry.status === 401 ? expired() : retry;
   } catch {
     return unavailable();

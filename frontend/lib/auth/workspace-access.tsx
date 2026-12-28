@@ -1,0 +1,142 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { Button } from "@/components/ui/button";
+import { getMe, type EntryResult, type Membership, type WorkspaceEntry } from "@/lib/api/me";
+import { LogoutButton } from "./session-boundary";
+
+const Access = createContext<{ entry: WorkspaceEntry; membership: Membership | null } | null>(null);
+
+export function useWorkspaceAccess() {
+  const access = useContext(Access);
+  if (!access) throw new Error("Workspace access has not been verified");
+  return access;
+}
+
+function clearRevokedSelection(entry: WorkspaceEntry) {
+  try {
+    const key = "gradeleve:active:" + entry.user.id;
+    const selected = sessionStorage.getItem(key);
+    if (selected && !entry.memberships.some(m => m.clinic_id === selected)) sessionStorage.removeItem(key);
+  } catch {
+    // Access checks do not depend on browser storage.
+  }
+}
+
+function Retry({ seconds, retry }: { seconds: number; retry: () => void }) {
+  const [remaining, setRemaining] = useState(seconds);
+  useEffect(() => {
+    if (!remaining) return;
+    const timer = setTimeout(() => setRemaining(remaining - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [remaining]);
+  return (
+    <>
+      <p role="alert">Não foi possível verificar seu acesso.</p>
+      <Button disabled={remaining > 0} onClick={retry}>
+        {remaining ? `Tente novamente em ${remaining} s.` : "Tentar novamente"}
+      </Button>
+    </>
+  );
+}
+
+function AccessCheck({ clinicId, children }: { clinicId: string | null; children: ReactNode }) {
+  const [result, setResult] = useState<EntryResult | null>(null);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let retryAt = 0;
+    let active: AbortController | undefined;
+    let timer: ReturnType<typeof setTimeout>;
+    function cancel() {
+      clearTimeout(timer);
+      active?.abort();
+      active = undefined;
+    }
+    function hide() {
+      cancel();
+      setResult(null);
+    }
+    function check() {
+      if (active || document.hidden) return;
+      if (Date.now() < retryAt) {
+        setResult({ state: "limited", seconds: Math.ceil((retryAt - Date.now()) / 1000) });
+        return;
+      }
+      setResult(null);
+      const controller = new AbortController();
+      active = controller;
+      timer = setTimeout(() => {
+        cancel();
+        setResult({ state: "unavailable" });
+      }, 15000);
+      void getMe(controller.signal).then(next => {
+        if (controller.signal.aborted) return;
+        clearTimeout(timer);
+        active = undefined;
+        if (next.state === "limited") retryAt = Date.now() + next.seconds * 1000;
+        if (next.state === "verified") clearRevokedSelection(next.entry);
+        setResult(next);
+      });
+    }
+    function newSession() {
+      retryAt = 0;
+      hide();
+      check();
+    }
+    function visibility() {
+      if (document.hidden) hide();
+      else check();
+    }
+    function restore(event: PageTransitionEvent) {
+      if (event.persisted) check();
+    }
+
+    check();
+    window.addEventListener("focus", check);
+    window.addEventListener("gradeleve:signed-in", newSession);
+    window.addEventListener("pagehide", hide);
+    window.addEventListener("pageshow", restore);
+    document.addEventListener("visibilitychange", visibility);
+    return () => {
+      cancel();
+      window.removeEventListener("focus", check);
+      window.removeEventListener("gradeleve:signed-in", newSession);
+      window.removeEventListener("pagehide", hide);
+      window.removeEventListener("pageshow", restore);
+      document.removeEventListener("visibilitychange", visibility);
+    };
+  }, [attempt]);
+
+  const entry = result?.state === "verified" ? result.entry : null;
+  const membership = entry?.memberships.find(m => m.clinic_id === clinicId) ?? null;
+  if (entry && (!clinicId || membership)) {
+    return <Access.Provider key={entry.user.id} value={{ entry, membership }}>{children}</Access.Provider>;
+  }
+
+  const checking = !result || result.state === "unauthenticated";
+  return (
+    <main id="conteudo-principal" tabIndex={-1} aria-busy={checking}
+      className="mx-auto flex min-h-dvh max-w-lg flex-col items-center justify-center gap-5 px-5 text-center">
+      {checking ? <p role="status">Verificando acesso…</p>
+        : result.state === "unavailable" || result.state === "limited" ? (
+          <Retry seconds={result.state === "limited" ? result.seconds : 0} retry={() => setAttempt(n => n + 1)} />
+        ) : (
+          <>
+            <h1 role="alert" className="type-heading-sm">Clínica indisponível para esta conta.</h1>
+            <Link href="/app/clinics" className="text-primary underline">Voltar ao seletor de clínicas</Link>
+          </>
+        )}
+      {!checking && <LogoutButton />}
+    </main>
+  );
+}
+
+export function WorkspaceAccess({ children }: { children: ReactNode }) {
+  const segment = usePathname().split("/")[2];
+  const clinicId = segment && segment !== "clinics" ? segment : null;
+  // Change scope during render so the previous clinic cannot paint on navigation.
+  return <AccessCheck key={clinicId ?? ""} clinicId={clinicId}>{children}</AccessCheck>;
+}

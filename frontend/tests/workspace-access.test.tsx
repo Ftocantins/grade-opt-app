@@ -1,0 +1,194 @@
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { WorkspaceAccess, useWorkspaceAccess } from "@/lib/auth/workspace-access";
+import { getMe } from "@/lib/api/me";
+
+const { auth, path } = vi.hoisted(() => ({
+  auth: { getSession: vi.fn(), refreshSession: vi.fn(), signOut: vi.fn() },
+  path: vi.fn(),
+}));
+vi.mock("@/lib/auth/browser", () => ({ browserClient: () => ({ auth }) }));
+vi.mock("next/navigation", () => ({ usePathname: path }));
+
+const api = "https://api.example.org";
+const user = "11111111-1111-4111-8111-111111111111";
+const clinic = "22222222-2222-4222-8222-222222222222";
+const other = "33333333-3333-4333-8333-333333333333";
+const pref = "gradeleve:active:" + user;
+const session = (id = user, token = "first") => ({
+  data: { session: { user: { id }, access_token: token, refresh_token: "private" } },
+});
+const entry = (id = user, ids = [clinic]) => ({
+  user: { id, email: "ana@example.org", full_name: null },
+  memberships: ids.map(clinic_id => ({
+    clinic_id, clinic_name: "Alfa", role: "gerente", permissions: ["test"],
+  })),
+  clinic_creation: { allowed: true, remaining_clinics: 1 },
+});
+const request = vi.fn();
+const mounted = vi.fn();
+function Private() {
+  const { entry, membership } = useWorkspaceAccess();
+  mounted();
+  return <div>{entry.user.id}/{membership?.clinic_id ?? "account"}</div>;
+}
+const view = () => <WorkspaceAccess><Private /></WorkspaceAccess>;
+
+beforeEach(() => {
+  vi.stubEnv("NEXT_PUBLIC_API_URL", api);
+  vi.stubGlobal("fetch", request);
+  auth.getSession.mockResolvedValue(session());
+  path.mockReturnValue("/app/" + clinic + "/dashboard");
+});
+afterEach(() => {
+  cleanup();
+  vi.resetAllMocks();
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  vi.useRealTimers();
+  sessionStorage.clear();
+});
+
+it("mounts only after an uncached bearer-only read and shares one pending check", async () => {
+  const pending = Promise.withResolvers<Response>();
+  request.mockReturnValue(pending.promise);
+  render(view());
+  fireEvent.focus(window);
+  await waitFor(() => expect(request).toHaveBeenCalledOnce());
+  expect(screen.getByRole("main")).toHaveAttribute("aria-busy", "true");
+  expect(mounted).not.toHaveBeenCalled();
+  expect(request).toHaveBeenCalledWith(api + "/me", {
+    method: "GET", headers: { Authorization: "Bearer first", Accept: "application/json" },
+    credentials: "omit", cache: "no-store", redirect: "error", referrerPolicy: "no-referrer",
+    signal: expect.any(AbortSignal),
+  });
+  pending.resolve(Response.json(entry()));
+  expect(await screen.findByText(user + "/" + clinic)).toBeInTheDocument();
+});
+
+it.each(["missing", "expired"])("does not mount for a %s session", async kind => {
+  const expired = vi.fn();
+  window.addEventListener("gradeleve:expired", expired);
+  if (kind === "missing") auth.getSession.mockResolvedValue({ data: { session: null } });
+  request.mockImplementation(() => Promise.resolve(new Response(null, { status: 401 })));
+  auth.refreshSession.mockResolvedValue(session(user, "second"));
+  render(view());
+  await waitFor(() => expect(expired).toHaveBeenCalledOnce());
+  expect(request).toHaveBeenCalledTimes(kind === "missing" ? 0 : 2);
+  expect(auth.refreshSession).toHaveBeenCalledTimes(kind === "missing" ? 0 : 1);
+  expect(mounted).not.toHaveBeenCalled();
+  window.removeEventListener("gradeleve:expired", expired);
+});
+
+it("unmounts on focus and clears a revoked preference only for this account", async () => {
+  sessionStorage.setItem(pref, clinic);
+  sessionStorage.setItem("gradeleve:active:" + other, clinic);
+  const pending = Promise.withResolvers<Response>();
+  request.mockResolvedValueOnce(Response.json(entry())).mockReturnValueOnce(pending.promise);
+  render(view());
+  await screen.findByText(user + "/" + clinic);
+  fireEvent.focus(window);
+  expect(screen.queryByText(user + "/" + clinic)).toBeNull();
+  pending.resolve(Response.json(entry(user, [])));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Clínica indisponível");
+  expect(sessionStorage.getItem(pref)).toBeNull();
+  expect(sessionStorage.getItem("gradeleve:active:" + other)).toBe(clinic);
+  expect(screen.getByRole("link")).toHaveAttribute("href", "/app/clinics");
+});
+
+it("aborts old clinic reads and ignores late authentication errors", async () => {
+  const pending = Promise.withResolvers<Response>();
+  request.mockReturnValueOnce(pending.promise).mockResolvedValueOnce(Response.json(entry(user, [other])));
+  const { rerender } = render(view());
+  await waitFor(() => expect(request).toHaveBeenCalledOnce());
+  path.mockReturnValue("/app/" + other + "/schedule");
+  rerender(view());
+  await screen.findByText(user + "/" + other);
+  expect(request.mock.calls[0]![1].signal.aborted).toBe(true);
+  await act(async () => pending.resolve(new Response(null, { status: 401 })));
+  expect(auth.refreshSession).not.toHaveBeenCalled();
+  expect(screen.getByText(user + "/" + other)).toBeInTheDocument();
+});
+
+it("keeps no account cache and rejects an earlier account's late response", async () => {
+  path.mockReturnValue("/app");
+  const pending = Promise.withResolvers<Response>();
+  request.mockReturnValueOnce(pending.promise).mockResolvedValueOnce(Response.json(entry(other, [])));
+  render(view());
+  await waitFor(() => expect(request).toHaveBeenCalledOnce());
+  auth.getSession.mockResolvedValue(session(other, "other-token"));
+  fireEvent(window, new Event("gradeleve:signed-in"));
+  await screen.findByText(other + "/account");
+  await act(async () => pending.resolve(Response.json(entry())));
+  expect(screen.queryByText(user + "/account")).toBeNull();
+  expect(request.mock.calls[1]![1].headers.Authorization).toBe("Bearer other-token");
+});
+
+it.each([entry(other), {}, { ...entry(), memberships: [{ role: "gestor" }] }])(
+  "fails closed for malformed or mismatched account data", async payload => {
+    request.mockResolvedValue(Response.json(payload));
+    render(view());
+    expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível verificar");
+    expect(mounted).not.toHaveBeenCalled();
+  },
+);
+
+it("retries outages manually without logging out or showing fixtures", async () => {
+  request.mockResolvedValueOnce(new Response(null, { status: 503 })).mockResolvedValueOnce(Response.json(entry()));
+  render(view());
+  fireEvent.click(await screen.findByText("Tentar novamente"));
+  expect(mounted).not.toHaveBeenCalled();
+  await screen.findByText(user + "/" + clinic);
+  expect(auth.signOut).not.toHaveBeenCalled();
+  expect(auth.refreshSession).not.toHaveBeenCalled();
+});
+
+it("times out a stalled request and respects rate limits on focus", async () => {
+  vi.useFakeTimers();
+  request.mockReturnValueOnce(new Promise(() => {}))
+    .mockResolvedValueOnce(new Response(null, { status: 429, headers: { "Retry-After": "3" } }));
+  render(view());
+  await act(async () => { await vi.advanceTimersByTimeAsync(15000); });
+  expect(request.mock.calls[0]![1].signal.aborted).toBe(true);
+  await act(async () => fireEvent.click(screen.getByText("Tentar novamente")));
+  fireEvent.focus(window);
+  expect(screen.getByText(/em 3 s/)).toBeDisabled();
+  expect(request).toHaveBeenCalledTimes(2);
+});
+
+it.each(["", "http://example.org", "https://api.example.org/path", "https://someone@api.example.org"])(
+  "withholds credentials for invalid API origin %s", async value => {
+    vi.stubEnv("NEXT_PUBLIC_API_URL", value);
+    expect(await getMe(new AbortController().signal)).toEqual({ state: "unavailable" });
+    expect(request).not.toHaveBeenCalled();
+  },
+);
+
+it("rechecks access when the same account signs in again", async () => {
+  request.mockResolvedValueOnce(Response.json(entry())).mockResolvedValueOnce(Response.json(entry(user, [])));
+  render(view());
+  await screen.findByText(user + "/" + clinic);
+  fireEvent(window, new Event("gradeleve:signed-in"));
+  expect(screen.queryByText(user + "/" + clinic)).toBeNull();
+  expect(await screen.findByRole("alert")).toHaveTextContent("Clínica indisponível");
+});
+
+it.each(["not-a-uuid", other])("rejects an unauthorized clinic path %s", async id => {
+  path.mockReturnValue("/app/" + id + "/schedule");
+  request.mockResolvedValue(Response.json(entry()));
+  render(view());
+  expect(await screen.findByRole("alert")).toHaveTextContent("Clínica indisponível");
+  expect(mounted).not.toHaveBeenCalled();
+});
+
+it("keeps the prior account unmounted across a hidden tab and a restored page", async () => {
+  request.mockResolvedValueOnce(Response.json(entry())).mockResolvedValueOnce(Response.json(entry(other)));
+  render(view());
+  await screen.findByText(user + "/" + clinic);
+  fireEvent(window, new PageTransitionEvent("pagehide", { persisted: true }));
+  expect(screen.queryByText(user + "/" + clinic)).toBeNull();
+  auth.getSession.mockResolvedValue(session(other, "different"));
+  fireEvent(window, new PageTransitionEvent("pageshow", { persisted: true }));
+  await screen.findByText(other + "/" + clinic);
+  expect(screen.queryByText(user + "/" + clinic)).toBeNull();
+});
