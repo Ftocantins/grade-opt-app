@@ -56,3 +56,7 @@ enabled = false
 
 [edge_runtime]
 enabled = false
+
+[auth.email.template.confirmation]
+subject = "Confirme seu e-mail no GradeLeve"
+content_path = "./supabase/templates/confirmation.html"

@@ -51,11 +51,8 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
                 Uma grade complexa que se torna leve.
               </h2>
               <p className="text-[1rem] leading-relaxed text-ink/80">
-                Após a autenticação, o contexto da clínica é resolvido no
-                servidor: gestores recorrentes abrem diretamente sua clínica,
-                convidados acessam a clínica autorizada e novos gestores
-                configuram apenas dados institucionais e horários de
-                funcionamento.
+                Use o e-mail da assinatura para criar sua conta. Se você já
+                faz parte de uma equipe, entre com o e-mail cadastrado.
               </p>
             </div>
 
@@ -64,9 +61,8 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
                 Segurança e controle de permissões
               </p>
               <p className="mt-1.5 text-xs leading-relaxed text-secondary">
-                A autenticação prevista utiliza Supabase Auth (e-mail/senha e
-                Google quando ativado), com isolamento por clínica e validação
-                de permissões no backend.
+                Confirme seu e-mail para ativar a conta. Nunca compartilhe
+                sua senha ou o link de confirmação.
               </p>
             </div>
           </aside>

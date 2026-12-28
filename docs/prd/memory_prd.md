@@ -101,7 +101,11 @@ Evidence — verified the empty unlinked gradeleve-local instance, ran `supabase
 
 Evidence — `pnpm --dir frontend lint`, `pnpm --dir frontend typecheck`, `pnpm --dir frontend test` (43 passed including SDK refresh against simulated Auth) and `NEXT_PUBLIC_SITE_URL=https://site.example.org NEXT_PUBLIC_SUPABASE_URL=https://project.supabase.co NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_test pnpm --dir frontend build` passed. Build inspection found prototype fixtures and role/reset controls still bundled. Protected entry and prototype removal remain in 01-F3a/b. No live Auth or mail round trip in this task.
 
-Next prompt — “Resume Stage 3 on PRD-01_02 for 01-F1b only. Implement signup, login, check-email, resend and deliberate confirmation. Run the planned frontend and isolated local Auth checks, commit only passing changes and stop.”
+01-F1b passed on PRD-01_02. Signup, login, check-email, resend and deliberate email verification use the browser SDK. Production signup remains closed. The local confirmation template sends the token hash to /auth/confirm. The page clears the query and waits for a click. Next development request logging excludes this route. Hosted templates, SMTP and infrastructure log redaction remain unverified. Password recovery is pending 01-F2. Successful login and confirmation hand off to /app, with protected entry and prototype removal pending 01-F3a/b.
+
+Evidence — `pnpm --dir frontend lint`, `pnpm --dir frontend typecheck`, `pnpm --dir frontend test` (49 passed including duplicate submissions and expired links, one opt-in test run separately) and the 01-F1a production build command passed. Inspected all four generated pages. With isolated signup enabled as in 01-B1c, `.venv/bin/python -m frontend.tests.local_entry` passed the additional jsdom test using real local Auth and Mailpit. Checked eligible and denied form submissions, no denied account, unconfirmed login rejection, fresh mail on resend, confirmed binding, consumed link denial and login. Restored closed signup and verified empty database and mailbox. No migrations.
+
+Next prompt — “Resume Stage 3 on PRD-01_02 for 01-F2 only. Implement recovery, password reset, local logout, tab cleanup and bounded refresh. Run the planned frontend and isolated local Auth checks, commit only passing changes and stop.”
 
 ## Historical checkpoint · Before Stage 1
 
