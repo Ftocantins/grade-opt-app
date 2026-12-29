@@ -164,7 +164,13 @@ For 02-B2, pass normalized JSONB with sorted, merged intervals from 02-B1. Use t
 
 Verified the empty, unlinked gradeleve-local stack and 107 baseline tests. `supabase db reset --local --no-seed` verified migration-only denial. `supabase db reset --local` and `supabase db lint --local --schema app,local_purchases --fail-on error` passed. `supabase test db --local` passed 116 checks including suppressed allocation rollback and restricted access. `GRADELEVE_TEST_LOCAL_DB=1 .venv/bin/python -m pytest backend/tests -q --tb=short -k clinics` passed 11 focused cases and the same command without `-k clinics` passed 62. Separate connections demonstrated blocking for identical keys, final-slot contention and subscription deactivation. Also verified full-capacity replay, changed payload, revoked membership, cross-account keys, all tiers and rollback after allocation. Confirmed empty tables, mailbox and test login cleanup.
 
-Next prompt — “Resume Stage 3 on PRD-01_02 for 02-B1 only. Implement strict clinic request validation, normalization and field errors. Run the planned backend checks, commit only passing task changes and stop.”
+### Stage 3 handoff · 2026-12-29 · 02-B1
+
+02-B1 passed on PRD-01_02. Use `ClinicCreate` and `idempotency_key: Annotated[IdempotencyKey, Header()]` from the schema and FastAPI in 02-B2. Pass `payload.model_dump(mode="json")` to the database as JSONB. All seven keys are required, including nullable fields. The schema checks an installed regional IANA name or named UTC, rejects numeric offsets, and expects the caller to supply the default America/Sao_Paulo. Email syntax uses pinned email-validator without DNS checks. Duplicate and overlap errors point to the later submitted interval before sorting and merging. Unknown keys use the nearest known parent path to avoid reflecting arbitrary text. Only the test app registered a validation route. No production endpoint or migration changes.
+
+Evidence — `.venv/bin/python -m pip check` passed. `.venv/bin/python -m pytest backend/tests/test_clinics_schema.py -q --tb=short` passed 56 tests including the golden request, all 91 cells, type boundaries, original indexes, UUIDv4 header and safe 422 fields. With verified unlinked gradeleve-local, `GRADELEVE_TEST_LOCAL_DB=1 .venv/bin/python -m pytest backend/tests -q --tb=short -k clinics` passed 67 and the same command without `-k clinics` passed 118. Verified empty tables, mailbox and test login cleanup.
+
+Next prompt — “Resume Stage 3 on PRD-01_02 for 02-B2 only. Implement authenticated POST /clinics with commit before response, replay and safe error mapping. Run the planned isolated backend checks, commit only passing changes and stop.”
 
 ## Historical checkpoint · Before Stage 1
 

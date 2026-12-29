@@ -5,6 +5,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
+from ..schemas.clinics import ClinicCreate, OperatingInterval
+
 CODES = {
     400: "bad_request",
     401: "unauthenticated",
@@ -38,6 +40,32 @@ def error_response(request: Request, status: int, *, retry_after=None, fields=No
     )
 
 
+_FIELD_CODES = {
+    "missing": "required", "string_too_short": "required",
+    "extra_forbidden": "unexpected_field", "json_invalid": "invalid_format",
+    "uuid_parsing": "invalid_format", "uuid_version": "invalid_format",
+    "string_too_long": "too_long", "too_long": "too_long", "too_short": "out_of_range",
+    "greater_than_equal": "out_of_range", "less_than_equal": "out_of_range",
+    **{code: code for code in (
+        "invalid_format", "out_of_range", "invalid_order", "duplicate", "overlap", "unsupported_value",
+    )},
+}
+
+
+def _field_path(location) -> str:
+    # Unknown keys may contain sensitive data. Return only their known parent.
+    if len(location) == 2 and location[0] == "header" and str(location[1]).lower() == "idempotency-key":
+        return "header.idempotency_key"
+    if len(location) < 2 or location[0] != "body" or location[1] not in ClinicCreate.model_fields:
+        return "body"
+    field = location[1]
+    if field == "operating_hours" and len(location) >= 3 and isinstance(location[2], int):
+        field += f".{location[2]}"
+        if len(location) == 4 and location[3] in OperatingInterval.model_fields:
+            field += "." + location[3]
+    return field
+
+
 def install_errors(app: FastAPI) -> None:
     @app.exception_handler(HTTPException)
     async def http_error(request: Request, exc: HTTPException):
@@ -46,16 +74,10 @@ def install_errors(app: FastAPI) -> None:
 
     @app.exception_handler(RequestValidationError)
     async def invalid_request(request: Request, exc: RequestValidationError):
-        fields = []
-        for error in exc.errors():
-            # Never echo input values, provider messages or arbitrary submitted keys.
-            location = error["loc"]
-            path = "body"
-            if tuple(location[:2]) == ("header", "idempotency-key"):
-                path = "header.idempotency_key"
-            code = {"missing": "required", "extra_forbidden": "unexpected_field",
-                    "json_invalid": "invalid_format"}.get(error["type"], "invalid_type")
-            fields.append({"path": path, "code": code})
+        fields = [
+            {"path": _field_path(error["loc"]), "code": _FIELD_CODES.get(error["type"], "invalid_type")}
+            for error in exc.errors()
+        ]
         return error_response(request, 422, fields=fields)
 
     @app.middleware("http")
