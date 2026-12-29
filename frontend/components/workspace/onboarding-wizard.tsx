@@ -2,6 +2,7 @@
 
 import { memo, useEffect, useRef, useState } from "react";
 import { ArrowRight, Minus, Plus } from "lucide-react";
+import { OperatingHoursGrid } from "./availability-grid";
 import { Button } from "@/components/ui/button";
 import {
   loadDraft, saveDraft, validateIdentity, timeZones, type Draft, type Errors, type Field,
@@ -133,7 +134,9 @@ export function OnboardingWizard({ userId }: { userId: string }) {
         </form>
       ) : (
         <>
-          <p>A configuração dos horários estará disponível em breve.</p>
+          <OperatingHoursGrid value={form.operating_hours} targets={draft.targetDays}
+            onTargets={targetDays => update({ ...draft, targetDays })}
+            onChange={operating_hours => update({ ...draft, form: { ...form, operating_hours } })} />
           <Button variant="outline" onClick={() => update({ ...draft, step: 1 })}>Voltar</Button>
         </>
       )}

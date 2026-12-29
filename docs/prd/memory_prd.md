@@ -188,7 +188,13 @@ UI passed with `pnpm --dir frontend lint`, `pnpm --dir frontend typecheck` and `
 
 UI passed with `pnpm --dir frontend lint`, `pnpm --dir frontend typecheck` and `pnpm --dir frontend test` (106 passed, one opt-in local email test skipped). Coverage includes typing, arrows, range limits, validation focus, reload, Back, account changes and blocked storage. No browser, build or database suite planned for this row. The unrelated docs/README.md edit with trailing whitespace at line 14 remains unstaged.
 
-Next prompt — “Resume Stage 3 on PRD-01_02 for 02-F2b only. Implement the per-weekday operating hours grid, shortcuts, accessible interactions and interval normalization. Run the planned frontend and isolated browser checks, commit only passing changes and stop.”
+### Stage 3 handoff · 2026-12-29 · 02-F2b
+
+02-F2b passed on PRD-01_02. Step two shares the weekly matrix with availability. All 91 cells start empty and all days initially receive additive shortcuts. The draft stores zero-based targetDays separately from form.operating_hours, which contains sorted ISO weekday intervals with touching hours merged and gaps preserved. For 02-F3a require nonempty operating_hours alongside the validated identity. No POST or submission control in this task.
+
+Passed `pnpm --dir frontend lint`, `pnpm --dir frontend exec eslint e2e/operating-hours.spec.ts`, `pnpm --dir frontend typecheck`, `pnpm --dir frontend test` (110 passed, one opt-in email test skipped) and `pnpm --dir frontend exec playwright test` (12 passed). After fixing test query cost and scroll timing, the final suites ran sequentially. Desktop and Pixel 7 emulation verified identical draft intervals for noon, split hours, painting, erasing, keyboard input, Back, reload and shortcuts. Restored closed signup on gradeleve-local and verified empty fixtures, test roles and mailbox. Unrelated docs/README.md edits excluded.
+
+Next prompt — “Resume Stage 3 on PRD-01_02 for 02-F3a only. Implement clinic submission, frozen payload and idempotency key, timeout and retry recovery. Run the planned frontend and isolated clinic API checks, commit only passing changes and stop.”
 
 ## Historical checkpoint · Before Stage 1
 

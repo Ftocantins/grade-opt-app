@@ -1,3 +1,6 @@
+import { restoreHours, week, type Interval } from "./operating-hours";
+import type { DayOfWeek } from "./types";
+
 export const emptyForm = {
   name: "",
   address: "",
@@ -61,12 +64,13 @@ export function validateIdentity(form: ClinicForm) {
 
 export interface Draft {
   step: 1 | 2;
-  form: ClinicForm;
+  form: ClinicForm & { operating_hours: Interval[] };
+  targetDays: DayOfWeek[];
   pendingKey: null;
   committedClinicId: null;
 }
 
-export const initialDraft: Draft = { step: 1, form: emptyForm, pendingKey: null, committedClinicId: null };
+export const initialDraft: Draft = { step: 1, form: { ...emptyForm, operating_hours: [] }, targetDays: week, pendingKey: null, committedClinicId: null };
 const prefix = "gradeleve-onboarding-draft-v2:";
 
 // Access rechecks unmount the form even when the user stays on the same page.
@@ -83,7 +87,8 @@ function parseDraft(raw: string): Draft {
       || !fields.every(key => typeof saved.form[key] === "string")) return initialDraft;
   const form = Object.fromEntries(fields.map(key => [key, saved.form[key]])) as ClinicForm;
   const step = saved.step === 2 && !Object.keys(validateIdentity(form).errors).length ? 2 : 1;
-  return { ...initialDraft, form, step };
+  const targetDays = Array.isArray(saved.targetDays) ? week.filter(day => saved.targetDays.includes(day)) : week;
+  return { ...initialDraft, form: { ...form, operating_hours: restoreHours(saved.form.operating_hours) }, targetDays, step };
 }
 
 export function loadDraft(userId: string) {

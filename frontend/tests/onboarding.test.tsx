@@ -42,7 +42,8 @@ it("restores the step and identity on reload, preserves Back and clears on disca
   advance();
   expect(screen.getByText("Dias e horários de funcionamento")).toHaveFocus();
   const draft = JSON.parse(sessionStorage.getItem(key)!);
-  expect(draft).toEqual({ step: 2, pendingKey: null, committedClinicId: null, form: {
+  expect(draft).toEqual({ step: 2, pendingKey: null, committedClinicId: null, targetDays: [0, 1, 2, 3, 4, 5, 6], form: {
+    operating_hours: [],
     name: "  Alfa  ", address: "Rua A", contact_email: "Ana@EXAMPLE.org",
     institutional_email: "Ana@EXAMPLE.org", professional_count_estimate: "200", timezone: "Europe/Paris",
   } });
@@ -53,7 +54,7 @@ it("restores the step and identity on reload, preserves Back and clears on disca
   page.unmount();
   render(setup());
   expect(screen.getByText("Etapa 2 de 2")).toBeVisible();
-  click("Voltar");
+  fireEvent.click(screen.getByText("Voltar", { selector: "button" }));
   expect(screen.getByText("Dados da clínica")).toHaveFocus();
   expect(field(/Nome da clínica/)).toHaveValue("  Alfa  ");
   expect(field(/Número de profissionais/)).toHaveValue("200");
