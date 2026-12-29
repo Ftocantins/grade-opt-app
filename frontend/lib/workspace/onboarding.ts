@@ -80,6 +80,26 @@ const prefix = "gradeleve-onboarding-draft-v2:";
 export const creationReviewKey = "gradeleve:creation-review";
 
 let temporaryConflict: string | undefined;
+let lostReview: { userId: string; acknowledged: boolean } | undefined;
+
+// A fresh document cannot distinguish an unwritable tab from one that lost
+// its pending intent. Check before exposing setup for an existing clinic owner.
+export function checkLostCreation(userId: string, returnedFromExpiry: boolean) {
+  if (lostReview?.userId === userId) return;
+  const { draft } = loadDraft(userId);
+  if (draft.pendingKey || draft.committedClinicId || creationReviewReason(userId, draft)) return;
+  if (!returnedFromExpiry) {
+    try {
+      const probe = creationReviewKey + ":probe";
+      sessionStorage.setItem(probe, userId);
+      sessionStorage.removeItem(probe);
+      return;
+    } catch {
+      // An absent marker is inconclusive when even a small write fails.
+    }
+  }
+  lostReview = { userId, acknowledged: false };
+}
 
 export function recordCreationConflict(userId: string) {
   // A 409 ends this intent. Never retain its body or offer to resend it.
@@ -100,10 +120,13 @@ export function creationReviewReason(userId: string, draft: Draft) {
   } catch {
     // The lost-request fragment also works when storage is disabled.
   }
+  if (lostReview?.userId === userId && !lostReview.acknowledged
+      && !draft.pendingKey && !draft.committedClinicId) return "lost";
   return null;
 }
 
 export function acknowledgeCreationReview(userId: string) {
+  if (lostReview?.userId === userId) lostReview.acknowledged = true;
   if (temporaryConflict === userId) temporaryConflict = undefined;
   try {
     const marker = sessionStorage.getItem(creationReviewKey);
@@ -117,6 +140,7 @@ export function acknowledgeCreationReview(userId: string) {
 let fallback: { userId: string; draft: Draft } | undefined;
 
 export function forgetDraftMemory() {
+  lostReview = undefined;
   temporaryConflict = undefined;
   fallback = undefined;
 }

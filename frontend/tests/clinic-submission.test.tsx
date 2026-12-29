@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import ClinicSetupPage from "@/app/(workspace)/app/clinics/new/page";
 import ClinicsSelectorPage from "@/app/(workspace)/app/clinics/page";
-import { initialDraft, loadDraft, saveDraft } from "@/lib/workspace/onboarding";
+import { acknowledgeCreationReview, checkLostCreation, creationReviewReason, initialDraft, loadDraft, saveDraft } from "@/lib/workspace/onboarding";
 import { clearAccountState } from "@/lib/auth/session";
 import { expiredDestination, loginDestination } from "@/lib/workspace/routing";
 import { postClinic } from "@/lib/api/clinics";
@@ -280,6 +280,30 @@ it("falls back to a fixed review destination when the tab cannot retain an inten
     expect(loginDestination("/app/clinics#lost/other")).toBe("/app");
   } finally {
     blocked.mockRestore();
+  }
+});
+
+it("keeps a lost intent scoped to the verified account until review or logout", () => {
+  clearAccountState();
+  checkLostCreation(user, true);
+  expect(creationReviewReason(user, initialDraft)).toBe("lost");
+  expect(creationReviewReason(clinic, initialDraft)).toBeNull();
+  clearAccountState();
+  expect(creationReviewReason(user, initialDraft)).toBeNull();
+
+  const blocked = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("full"); });
+  try {
+    checkLostCreation(user, false);
+    expect(creationReviewReason(user, initialDraft)).toBe("lost");
+    acknowledgeCreationReview(user);
+    checkLostCreation(user, false);
+    expect(creationReviewReason(user, initialDraft)).toBeNull();
+    clearAccountState();
+    checkLostCreation(user, false);
+    expect(creationReviewReason(user, initialDraft)).toBe("lost");
+  } finally {
+    blocked.mockRestore();
+    clearAccountState();
   }
 });
 
