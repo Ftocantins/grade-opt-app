@@ -1,0 +1,109 @@
+export const emptyForm = {
+  name: "",
+  address: "",
+  contact_email: "",
+  institutional_email: "",
+  professional_count_estimate: "",
+  timezone: "America/Sao_Paulo",
+};
+
+export type ClinicForm = typeof emptyForm;
+export type Field = keyof ClinicForm;
+export type Errors = Partial<Record<Field, string>>;
+const fields = Object.keys(emptyForm) as Field[];
+
+let zoneNames: string[] | undefined;
+
+export function timeZones() {
+  return zoneNames ??= Array.from(new Set([
+    ...Intl.supportedValuesOf("timeZone"), emptyForm.timezone, "UTC", "Etc/UTC",
+  ])).sort();
+}
+
+function email(value: string) {
+  const at = value.lastIndexOf("@");
+  return value.slice(0, at + 1) + value.slice(at + 1).toLowerCase();
+}
+
+function validEmail(value: string) {
+  const [local, domain, ...extra] = value.split("@");
+  return !!local && !!domain && !extra.length && value.length <= 254
+    && !/[\s<>()\[\]\\,;:"]/.test(value) && !/^\.|\.$|\.\./.test(local)
+    && domain.includes(".") && domain.split(".").every(label =>
+      /^[\p{L}\d-]{1,63}$/u.test(label) && !label.startsWith("-") && !label.endsWith("-"));
+}
+
+export function validateIdentity(form: ClinicForm) {
+  const errors: Errors = {};
+  const name = form.name.trim();
+  const address = form.address.trim();
+  const contact = form.contact_email.trim();
+  const institutional = form.institutional_email.trim();
+  const count = form.professional_count_estimate;
+  if (!name || [...name].length > 120) errors.name = "Informe um nome de 1 a 120 caracteres.";
+  if ([...address].length > 300) errors.address = "Use até 300 caracteres no endereço.";
+  if (!validEmail(contact)) errors.contact_email = "Informe um e-mail de contato válido.";
+  if (institutional && !validEmail(institutional)) errors.institutional_email = "Informe um e-mail institucional válido.";
+  if (count && (!/^\d+$/.test(count) || Number(count) > 200)) {
+    errors.professional_count_estimate = "Informe um número inteiro de 0 a 200.";
+  }
+  if (!timeZones().includes(form.timezone)) errors.timezone = "Selecione um fuso horário da lista.";
+  return {
+    errors,
+    identity: {
+      name, address: address || null, contact_email: email(contact),
+      institutional_email: institutional ? email(institutional) : null,
+      professional_count_estimate: count ? Number(count) : null,
+      timezone: form.timezone,
+    },
+  };
+}
+
+export interface Draft {
+  step: 1 | 2;
+  form: ClinicForm;
+  pendingKey: null;
+  committedClinicId: null;
+}
+
+export const initialDraft: Draft = { step: 1, form: emptyForm, pendingKey: null, committedClinicId: null };
+const prefix = "gradeleve-onboarding-draft-v2:";
+
+// Access rechecks unmount the form even when the user stays on the same page.
+let fallback: { userId: string; draft: Draft } | undefined;
+
+export function forgetDraftMemory() {
+  fallback = undefined;
+}
+
+function parseDraft(raw: string): Draft {
+  const saved = JSON.parse(raw);
+  if (!saved?.form || (saved.step !== 1 && saved.step !== 2)
+      || saved.pendingKey !== null || saved.committedClinicId !== null
+      || !fields.every(key => typeof saved.form[key] === "string")) return initialDraft;
+  const form = Object.fromEntries(fields.map(key => [key, saved.form[key]])) as ClinicForm;
+  const step = saved.step === 2 && !Object.keys(validateIdentity(form).errors).length ? 2 : 1;
+  return { ...initialDraft, form, step };
+}
+
+export function loadDraft(userId: string) {
+  if (fallback?.userId === userId) return { draft: fallback.draft, temporary: true };
+  try {
+    const raw = sessionStorage.getItem(prefix + userId);
+    return { draft: raw ? parseDraft(raw) : initialDraft, temporary: false };
+  } catch (error) {
+    return { draft: initialDraft, temporary: !(error instanceof SyntaxError) };
+  }
+}
+
+export function saveDraft(userId: string, draft: Draft | null) {
+  try {
+    if (draft) sessionStorage.setItem(prefix + userId, JSON.stringify(draft));
+    else sessionStorage.removeItem(prefix + userId);
+    forgetDraftMemory();
+    return { draft: draft ?? initialDraft, temporary: false };
+  } catch {
+    fallback = { userId, draft: draft ?? initialDraft };
+    return { draft: fallback.draft, temporary: true };
+  }
+}

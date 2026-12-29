@@ -69,7 +69,11 @@ it.each([0, 1])("gates the setup handoff by capacity %i", capacity => {
   if (capacity) expect(setup).toHaveAttribute("href", "/app/clinics/new");
   else expect(setup).toBeNull();
   rerender(<ClinicSetupPage />);
-  expect(screen.getByRole("status")).toHaveTextContent(capacity ? "em breve" : "Criação de clínica indisponível.");
+  if (capacity) expect(screen.getByLabelText("Nome da clínica")).toBeVisible();
+  else {
+    expect(screen.getByRole("status")).toHaveTextContent("Criação de clínica indisponível.");
+    expect(screen.queryByLabelText("Nome da clínica")).toBeNull();
+  }
   expect(replace).not.toHaveBeenCalled();
 });
 

@@ -1,8 +1,10 @@
+import { forgetDraftMemory } from "@/lib/workspace/onboarding";
 import { browserClient } from "./browser";
 import type { EntryResult } from "./entry";
 import { forgetRecovery, signOutRecovery } from "./recovery";
 
 export function clearAccountState() {
+  forgetDraftMemory();
   try {
     for (const key of Object.keys(sessionStorage)) {
       if (key.startsWith("gradeleve:active:") || key.startsWith("gradeleve-onboarding-draft-v2:")

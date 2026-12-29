@@ -182,7 +182,13 @@ Evidence — `.venv/bin/python -m pip check` passed. On verified unlinked gradel
 
 UI passed with `pnpm --dir frontend lint`, `pnpm --dir frontend typecheck` and `pnpm --dir frontend test` (101 passed including 38 routing and access cases, one opt-in local email test skipped). No build, browser or database checks planned for this row. The setup page remains a handoff.
 
-Next prompt — “Resume Stage 3 on PRD-01_02 for 02-F2a only. Implement clinic identity, professional estimate, searchable time zones and the account-scoped draft. Run the planned frontend checks, commit only passing changes and stop.”
+### Stage 3 handoff · 2026-12-29 · 02-F2a
+
+02-F2a passed on PRD-01_02. Eligible accounts can enter clinic identity, an optional 0–200 estimate and a searchable IANA zone. The wizard stores raw strings per verified user in sessionStorage v2, retains edits in memory if unavailable and clears on discard or session cleanup. Use validateIdentity after checking errors for normalized values. Step two currently provides a heading and Back. Extend the form and draft parser for the grid in 02-F2b. Pending and committed identifiers remain null until the later submission and recovery tasks. No creation request.
+
+UI passed with `pnpm --dir frontend lint`, `pnpm --dir frontend typecheck` and `pnpm --dir frontend test` (106 passed, one opt-in local email test skipped). Coverage includes typing, arrows, range limits, validation focus, reload, Back, account changes and blocked storage. No browser, build or database suite planned for this row. The unrelated docs/README.md edit with trailing whitespace at line 14 remains unstaged.
+
+Next prompt — “Resume Stage 3 on PRD-01_02 for 02-F2b only. Implement the per-weekday operating hours grid, shortcuts, accessible interactions and interval normalization. Run the planned frontend and isolated browser checks, commit only passing changes and stop.”
 
 ## Historical checkpoint · Before Stage 1
 

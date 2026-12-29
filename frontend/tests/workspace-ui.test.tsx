@@ -86,11 +86,7 @@ describe("ScheduleGrid & SidePanel", () => {
 
 describe("OnboardingWizard", () => {
   it("validates Step 1 and advances to Step 2 with zero patient/professional fields", () => {
-    render(
-      <WorkspaceProvider>
-        <OnboardingWizard />
-      </WorkspaceProvider>
-    );
+    render(<OnboardingWizard userId="test" />);
 
     fireEvent.change(screen.getByLabelText(/Nome da clínica/i), {
       target: { value: "Clínica Teste" },
