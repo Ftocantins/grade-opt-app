@@ -156,7 +156,15 @@ Verified the empty unlinked gradeleve-local stack and 54 baseline checks. Ran `s
 
 Verified the empty unlinked gradeleve-local instance and 85 baseline tests. Passed `supabase db reset --local`, `supabase db lint --local --schema app,local_purchases --fail-on error` and `supabase test db --local` (107 tests in five files). The 22 new checks cover privileges, actor and clinic scope, successful writes and failure rollback. A separate local Python/psycopg transaction using the pgTAP payload and a temporary execution grant verified one clinic, one active Gestor, ten intervals, one audit and one receipt after commit. Verified cleared context and runtime denial, removed synthetic rows and confirmed empty tables.
 
-Next prompt — “Resume Stage 3 on PRD-01_02 for 02-D2b only. Implement replay and capacity locking, local allocation and restricted execution. Run the planned concurrency, rollback and isolated regression checks. Commit only passing changes and stop.”
+### Stage 3 handoff · 2026-12-29 · 02-D2b
+
+02-D2b passed on PRD-01_02. Migration `20261229084000_clinic_replay_and_capacity.sql` serializes actor/key requests under READ COMMITTED. Authorized replay checks active membership before digest comparison and returns the original IDs with replay=true before any capacity check. Only `supabase/seed.sql` enables execution by gradeleve_api and supplies the local subscription lock, fresh eligibility check and transactional allocation. The migration alone denies execution and provides no live capacity. Keep production closed until PRD-14.
+
+For 02-B2, pass normalized JSONB with sorted, merged intervals from 02-B1. Use the verified actor transaction and commit before responding. Map only known SQLSTATE/message pairs (42501 with access_denied, subscription_required or clinic_limit_reached and P0001 with idempotency_conflict). Never disclose raw SQL diagnostics. HTTP handling remains pending.
+
+Verified the empty, unlinked gradeleve-local stack and 107 baseline tests. `supabase db reset --local --no-seed` verified migration-only denial. `supabase db reset --local` and `supabase db lint --local --schema app,local_purchases --fail-on error` passed. `supabase test db --local` passed 116 checks including suppressed allocation rollback and restricted access. `GRADELEVE_TEST_LOCAL_DB=1 .venv/bin/python -m pytest backend/tests -q --tb=short -k clinics` passed 11 focused cases and the same command without `-k clinics` passed 62. Separate connections demonstrated blocking for identical keys, final-slot contention and subscription deactivation. Also verified full-capacity replay, changed payload, revoked membership, cross-account keys, all tiers and rollback after allocation. Confirmed empty tables, mailbox and test login cleanup.
+
+Next prompt — “Resume Stage 3 on PRD-01_02 for 02-B1 only. Implement strict clinic request validation, normalization and field errors. Run the planned backend checks, commit only passing task changes and stop.”
 
 ## Historical checkpoint · Before Stage 1
 

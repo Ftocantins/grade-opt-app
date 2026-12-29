@@ -75,3 +75,62 @@ $$;
 revoke all on function local_purchases.bind_purchase() from public, anon, authenticated;
 create trigger bind_local_purchase after insert or update of email_confirmed_at on auth.users
     for each row execute function local_purchases.bind_purchase();
+
+-- Local-only provider. The caller is the restricted creation function owner.
+grant usage on schema local_purchases to gradeleve_clinic_creator;
+grant select (id, clinic_limit) on local_purchases.subscriptions to gradeleve_clinic_creator;
+grant select (subscription_id), insert (subscription_id, clinic_id)
+    on local_purchases.allocations to gradeleve_clinic_creator;
+alter policy own_purchase on local_purchases.subscriptions to gradeleve_api, gradeleve_clinic_creator;
+alter policy own_allocations on local_purchases.allocations to gradeleve_api, gradeleve_clinic_creator;
+create policy allocate_own_clinic on local_purchases.allocations
+    for insert to gradeleve_clinic_creator with check (
+        clinic_id::text = (select current_setting('app.clinic_id', true))
+        and subscription_id in (select id from local_purchases.subscriptions)
+    );
+
+create or replace function app.lock_clinic_capacity() returns uuid
+language plpgsql security invoker set search_path = pg_catalog, pg_temp
+as $$
+declare
+    subscription uuid;
+    capacity integer;
+begin
+    -- RLS exposes only the active subscription bound to this verified actor.
+    select s.id into subscription from local_purchases.subscriptions s;
+    if subscription is null then
+        raise insufficient_privilege using message = 'subscription_required';
+    end if;
+
+    -- Two-int locks have a separate namespace from the bigint replay lock.
+    perform pg_advisory_xact_lock(hashtext('clinic_allocation'), hashtext(subscription::text));
+    select s.clinic_limit into capacity from local_purchases.subscriptions s
+    where s.id = subscription;
+    if capacity is null then
+        raise insufficient_privilege using message = 'subscription_required';
+    end if;
+    if (select count(*) from local_purchases.allocations a
+        where a.subscription_id = subscription) >= capacity then
+        raise insufficient_privilege using message = 'clinic_limit_reached';
+    end if;
+    return subscription;
+end;
+$$;
+
+create or replace function app.allocate_clinic(subscription uuid, new_id uuid) returns void
+language plpgsql security invoker set search_path = pg_catalog, pg_temp
+as $$
+begin
+    insert into local_purchases.allocations (subscription_id, clinic_id)
+    values (subscription, new_id);
+    if not found then
+        raise exception 'clinic_allocation_failed';
+    end if;
+end;
+$$;
+
+grant gradeleve_clinic_creator to postgres with set true, inherit false;
+set role gradeleve_clinic_creator;
+grant execute on function app.create_clinic(uuid, jsonb, uuid) to gradeleve_api;
+reset role;
+revoke gradeleve_clinic_creator from postgres;
