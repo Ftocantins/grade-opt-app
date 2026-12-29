@@ -3,7 +3,10 @@ create extension if not exists pgtap with schema extensions;
 set local search_path = app, extensions, public;
 select plan(21);
 
-select tables_are('app', array['profiles', 'clinics', 'clinic_memberships', 'membership_permissions']);
+select tables_are('app', array[
+    'profiles', 'clinics', 'clinic_memberships', 'membership_permissions',
+    'clinic_hours', 'clinic_creation_receipts', 'audit_events'
+]);
 select has_index('app', 'clinic_memberships', 'clinic_memberships_user_status_clinic_idx',
     array['user_id', 'status', 'clinic_id'], 'membership lookup index follows user and status');
 

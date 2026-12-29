@@ -144,7 +144,13 @@ Verification from the repository root with the isolated Python 3.11 environment 
 
 Stage 5 follow-up — WIREFLOW still describes disabled forms, a prototype bypass, synthetic clinic cards and role controls. Record verified entry, confirmation and recovery, the minimal selector and empty shells. Setup remains a PRD-02 handoff. Hosted Auth settings, redirects, SMTP, templates and real purchase verification remain unverified. Keep production signup closed.
 
-Next prompt — “Resume Stage 3 on PRD-01_02 for 02-D1 only. Implement the planned hours, receipt and audit tables, exclusion constraints and RLS. Run the isolated SQL suite, commit only passing task changes and stop.”
+### Stage 3 handoff · 2026-12-29 · 02-D1
+
+02-D1 passed on PRD-01_02. Migration `20261229070700_clinic_creation_schema.sql` adds app.clinic_hours with half-open GiST exclusion per clinic and ISO weekday, app.clinic_creation_receipts with actor/key uniqueness, one receipt per clinic and 32-byte SHA-256 digests, and app.audit_events with one manual creation event per clinic. All three tables have default-deny RLS. The creation function and dedicated policies remain for 02-D2a. No runtime grants or application changes.
+
+Verified the empty unlinked gradeleve-local stack and 54 baseline checks. Ran `supabase db reset --local`, `supabase db lint --local --schema app,local_purchases --fail-on error` (clean) and `supabase test db --local` (85 passed across four files). The 31 new checks include split days, noon, touching intervals, invalid boundaries, overlap, duplicate receipts, audit integrity and RLS under temporary read grants. Verified rollback left the tables empty and `supabase migration list --local` showed all three migrations.
+
+Next prompt — “Resume Stage 3 on PRD-01_02 for 02-D2a only. Implement the restricted clinic creation function and policies without granting runtime execution. Run the complete isolated SQL suite, commit only passing changes and stop.”
 
 ## Historical checkpoint · Before Stage 1
 
