@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ArrowLeftRight, Building2, CalendarDays, LayoutDashboard } from "lucide-react";
+import { ArrowLeftRight, Building2, CalendarDays, LayoutDashboard, Plus } from "lucide-react";
 import { GradeLeveLogo } from "@/components/brand/gradeleve-logo";
 import { LogoutButton } from "@/lib/auth/session-boundary";
 import { useWorkspaceAccess } from "@/lib/auth/workspace-access";
@@ -17,6 +17,68 @@ export function WorkspaceHeader() {
         <LogoutButton />
       </div>
     </header>
+  );
+}
+
+function ClinicDropdown({ currentId, section }: { currentId: string; section: string }) {
+  const { entry } = useWorkspaceAccess();
+  const menu = useRef<HTMLDetailsElement>(null);
+
+  useEffect(() => {
+    function dismiss(event: Event) {
+      const current = menu.current;
+      if (current?.open && event.target instanceof Node && !current.contains(event.target)) {
+        current.open = false;
+      }
+    }
+    document.addEventListener("pointerdown", dismiss);
+    document.addEventListener("focusin", dismiss);
+    return () => {
+      document.removeEventListener("pointerdown", dismiss);
+      document.removeEventListener("focusin", dismiss);
+    };
+  }, []);
+
+  const link = "flex min-h-11 items-center gap-2 rounded-xl px-3 py-2 hover:bg-stage-base";
+  return (
+    <details ref={menu} className="relative w-full rounded-2xl border border-rule bg-surface sm:w-64"
+      onKeyDown={event => {
+        if (event.key === "Escape" && event.currentTarget.open) {
+          event.currentTarget.open = false;
+          event.currentTarget.querySelector("summary")?.focus();
+        }
+      }}>
+      <summary className="flex min-h-11 cursor-pointer items-center gap-2 px-4 text-sm font-medium text-primary">
+        <ArrowLeftRight size={16} aria-hidden="true" />
+        {entry.memberships.length > 1 ? "Trocar de clínica" : "Opções da clínica"}
+      </summary>
+      <div className="absolute inset-x-0 top-full z-10 mt-2 max-h-[60dvh] overflow-auto rounded-2xl border border-rule bg-surface p-2 text-sm shadow-lg">
+        <ul className="max-h-60 overflow-auto border-b border-rule pb-2">
+          {entry.memberships.map(member => {
+            const label = member.clinic_name + " · " + (member.role === "gestor" ? "Gestor" : "Gerente");
+            return (
+              <li key={member.clinic_id} className="[overflow-wrap:anywhere]">
+                {member.clinic_id === currentId ? (
+                  <span aria-current="true" className="block rounded-xl bg-stage-base px-3 py-3 font-medium text-primary">
+                    {label}<span className="sr-only"> (atual)</span>
+                  </span>
+                ) : (
+                  <Link href={destination(member, section)} className={link}>{label}</Link>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+        <Link href="/app/clinics" className={link}>
+          <Building2 size={16} aria-hidden="true" /> Ver todas as clínicas
+        </Link>
+        {entry.clinic_creation.allowed && (
+          <Link href="/app/clinics/new" className={link + " font-medium text-primary"}>
+            <Plus size={16} aria-hidden="true" /> Configurar nova clínica
+          </Link>
+        )}
+      </div>
+    </details>
   );
 }
 
@@ -54,23 +116,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               </div>
             )}
           </div>
-          {membership && entry.memberships.length > 1 && (
-            <details className="w-full rounded-2xl border border-rule bg-surface sm:w-64">
-              <summary className="flex min-h-11 cursor-pointer items-center gap-2 px-4 text-sm font-medium text-primary">
-                <ArrowLeftRight size={16} aria-hidden="true" /> Trocar de clínica
-              </summary>
-              <ul className="max-h-60 overflow-auto border-t border-rule p-2 text-sm">
-                {entry.memberships.filter(m => m.clinic_id !== membership.clinic_id).map(m => (
-                  <li key={m.clinic_id}>
-                    <Link href={destination(m, allowed ? section : "")}
-                      className="block rounded-xl px-3 py-3 [overflow-wrap:anywhere] hover:bg-stage-base">
-                      {m.clinic_name} · {m.role === "gestor" ? "Gestor" : "Gerente"}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </details>
-          )}
+          {membership && <ClinicDropdown currentId={membership.clinic_id} section={allowed ? section : ""} />}
         </div>
         {membership && (
           <nav aria-label="Navegação da clínica" className="mt-8 flex gap-2 border-b border-rule pb-3">

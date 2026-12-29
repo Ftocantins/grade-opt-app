@@ -1,7 +1,6 @@
 "use client";
 
-import Link from "next/link";
-import { ArrowRight, Building2, Plus } from "lucide-react";
+import { ArrowRight, Building2, CalendarDays, Plus } from "lucide-react";
 import { WorkspaceHeader } from "@/components/workspace/app-shell";
 import { ButtonLink } from "@/components/ui/button";
 import { useWorkspaceAccess } from "@/lib/auth/workspace-access";
@@ -16,20 +15,30 @@ export default function ClinicsSelectorPage() {
         <p className="mb-3 text-sm font-medium break-all text-primary">{entry.user.email}</p>
         <h1 className="type-heading-sm">{entry.memberships.length ? "Escolha uma clínica" : "Você ainda não tem uma clínica."}</h1>
         {entry.memberships.length > 0 && (
-          <ul className="mt-7 space-y-3">
+          <ul aria-label="Minhas clínicas" className="mt-7 grid gap-4 sm:grid-cols-2">
             {entry.memberships.map(member => (
-              <li key={member.clinic_id}>
-                <Link href={destination(member)}
-                  className="group flex items-center gap-4 rounded-3xl border border-rule bg-surface p-5 shadow-subtle transition-colors hover:border-primary">
+              <li key={member.clinic_id}
+                className="flex min-w-0 flex-col gap-5 rounded-3xl border border-rule bg-surface p-5 shadow-subtle">
+                <div className="flex flex-1 items-start gap-3">
                   <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-stage-base text-primary">
                     <Building2 size={21} aria-hidden="true" />
                   </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block font-semibold [overflow-wrap:anywhere]">{member.clinic_name}</span>
-                    <span className="text-sm text-secondary">{member.role === "gestor" ? "Gestor" : "Gerente"}</span>
-                  </span>
-                  <ArrowRight className="shrink-0 text-primary" size={20} aria-hidden="true" />
-                </Link>
+                  <div className="min-w-0">
+                    <h2 className="font-semibold [overflow-wrap:anywhere]">{member.clinic_name}</h2>
+                    <p className="text-sm text-secondary">{member.role === "gestor" ? "Gestor" : "Gerente"}</p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-1">
+                  <ButtonLink href={destination(member)} size="compact">
+                    Abrir clínica
+                    <span className="sr-only">{member.clinic_name} {member.role === "gestor" ? "Gestor" : "Gerente"}</span>
+                    <ArrowRight size={16} aria-hidden="true" />
+                  </ButtonLink>
+                  <ButtonLink href={destination(member, "schedule")} variant="ghost" size="compact">
+                    <CalendarDays size={16} aria-hidden="true" />
+                    Agenda <span className="sr-only">de {member.clinic_name}</span>
+                  </ButtonLink>
+                </div>
               </li>
             ))}
           </ul>

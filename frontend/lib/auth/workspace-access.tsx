@@ -19,7 +19,7 @@ function clearRevokedSelection(entry: WorkspaceEntry) {
   try {
     const key = "gradeleve:active:" + entry.user.id;
     const selected = sessionStorage.getItem(key);
-    if (selected && !entry.memberships.some(m => m.clinic_id === selected)) sessionStorage.removeItem(key);
+    if (selected !== null && !entry.memberships.some(m => m.clinic_id === selected)) sessionStorage.removeItem(key);
   } catch {
     // Access checks do not depend on browser storage.
   }
@@ -43,6 +43,7 @@ function Retry({ seconds, retry }: { seconds: number; retry: () => void }) {
 }
 
 function AccessCheck({ clinicId, children }: { clinicId: string | null; children: ReactNode }) {
+  const selector = usePathname() === "/app/clinics";
   const [result, setResult] = useState<EntryResult | null>(null);
   const [attempt, setAttempt] = useState(0);
 
@@ -120,7 +121,17 @@ function AccessCheck({ clinicId, children }: { clinicId: string | null; children
   return (
     <main id="conteudo-principal" tabIndex={-1} aria-busy={checking}
       className="mx-auto flex min-h-dvh max-w-lg flex-col items-center justify-center gap-5 px-5 text-center">
-      {checking ? <p role="status">Verificando acesso…</p>
+      {checking ? (
+        <>
+          <p role="status">Verificando acesso…{selector && " Carregando clínicas…"}</p>
+          {selector && (
+            <div aria-hidden="true" className="grid w-full gap-4 motion-safe:animate-pulse sm:grid-cols-2">
+              <div className="h-36 rounded-3xl bg-stone" />
+              <div className="h-36 rounded-3xl bg-stone" />
+            </div>
+          )}
+        </>
+      )
         : result.state === "unavailable" || result.state === "limited" ? (
           <Retry seconds={result.state === "limited" ? result.seconds : 0} retry={() => setAttempt(n => n + 1)} />
         ) : (

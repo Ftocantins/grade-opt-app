@@ -176,7 +176,13 @@ Evidence — `.venv/bin/python -m pip check` passed. `.venv/bin/python -m pytest
 
 Evidence — `.venv/bin/python -m pip check` passed. On verified unlinked gradeleve-local, `GRADELEVE_TEST_LOCAL_DB=1 .venv/bin/python -m pytest backend/tests -q --tb=short -k clinics` passed 79 checks and the same command without `-k clinics` passed 130. `supabase test db --local` passed 116. Verified empty tables, mailbox and temporary login cleanup. The 12 tests in `backend/tests/test_clinics_api.py` covered all four tiers, absent custom terms, concurrent creation, cross-account keys, independent roles, revocation, validation and safe failures. A separate connection saw the committed receipt, audit and allocation before the test dropped the HTTP response. Equivalent retry returned the original IDs. Provider 429/503 and a pre-commit outage were simulated. Hosted eligibility remains pending PRD-14.
 
-Next prompt — “Resume Stage 3 on PRD-01_02 for 02-F1 only. Complete the clinic selector cards and dropdown, role routing, allowance-based creation link and stale preference handling. Run the planned frontend checks, commit only passing changes and stop.”
+### Stage 3 handoff · 2026-12-29 · 02-F1
+
+02-F1 passed on PRD-01_02. Selector cards show only clinic name and role, with links to the role home and Agenda. The dropdown marks the current clinic, preserves permitted sections on switch and links to all clinics. Both surfaces offer setup only with verified capacity. The access guard shows a selector skeleton and clears stale tab choices after verification. Tests cover late switch responses and keyboard dismissal.
+
+UI passed with `pnpm --dir frontend lint`, `pnpm --dir frontend typecheck` and `pnpm --dir frontend test` (101 passed including 38 routing and access cases, one opt-in local email test skipped). No build, browser or database checks planned for this row. The setup page remains a handoff.
+
+Next prompt — “Resume Stage 3 on PRD-01_02 for 02-F2a only. Implement clinic identity, professional estimate, searchable time zones and the account-scoped draft. Run the planned frontend checks, commit only passing changes and stop.”
 
 ## Historical checkpoint · Before Stage 1
 

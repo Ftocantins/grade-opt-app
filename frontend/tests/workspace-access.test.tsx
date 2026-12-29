@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { WorkspaceAccess, useWorkspaceAccess } from "@/lib/auth/workspace-access";
+import { AppShell } from "@/components/workspace/app-shell";
 import { getMe } from "@/lib/api/me";
 
 const { auth, path } = vi.hoisted(() => ({
@@ -8,7 +9,7 @@ const { auth, path } = vi.hoisted(() => ({
   path: vi.fn(),
 }));
 vi.mock("@/lib/auth/browser", () => ({ browserClient: () => ({ auth }) }));
-vi.mock("next/navigation", () => ({ usePathname: path }));
+vi.mock("next/navigation", () => ({ usePathname: path, useRouter: () => ({ replace: vi.fn() }) }));
 
 const api = "https://api.example.org";
 const user = "11111111-1111-4111-8111-111111111111";
@@ -191,4 +192,45 @@ it("keeps the prior account unmounted across a hidden tab and a restored page", 
   fireEvent(window, new PageTransitionEvent("pageshow", { persisted: true }));
   await screen.findByText(other + "/" + clinic);
   expect(screen.queryByText(user + "/" + clinic)).toBeNull();
+});
+
+it("keeps the verified switch when a stale response still grants the old clinic and creation", async () => {
+  const stale = Promise.withResolvers<Response>();
+  const latest = entry(user, [other]);
+  latest.memberships[0]!.clinic_name = "Beta";
+  latest.clinic_creation = { allowed: false, remaining_clinics: 0 };
+  request.mockResolvedValueOnce(Response.json(entry(user, [clinic, other])))
+    .mockReturnValueOnce(stale.promise)
+    .mockResolvedValueOnce(Response.json(latest));
+  const shell = <WorkspaceAccess><AppShell>Agenda atual</AppShell></WorkspaceAccess>;
+  path.mockReturnValue("/app/" + clinic + "/schedule");
+  const { rerender } = render(shell);
+  await screen.findByText("Agenda atual");
+  expect(sessionStorage.getItem(pref)).toBe(clinic);
+  fireEvent.focus(window);
+  await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
+  path.mockReturnValue("/app/" + other + "/schedule");
+  rerender(<WorkspaceAccess><AppShell>Nova agenda</AppShell></WorkspaceAccess>);
+  await screen.findByText("Nova agenda");
+  expect(request.mock.calls[1]![1].signal.aborted).toBe(true);
+  await act(async () => stale.resolve(Response.json(entry())));
+  fireEvent.click(screen.getByText("Opções da clínica"));
+  expect(screen.getByText("Beta")).toBeVisible();
+  expect(screen.queryByText(/Alfa|Configurar nova clínica/)).toBeNull();
+  expect(sessionStorage.getItem(pref)).toBe(other);
+});
+
+it.each(["", clinic])("clears stale selector preference %s only after verification", async selected => {
+  path.mockReturnValue("/app/clinics");
+  sessionStorage.setItem(pref, selected);
+  const pending = Promise.withResolvers<Response>();
+  request.mockReturnValue(pending.promise);
+  render(view());
+  expect(screen.getByRole("status")).toHaveTextContent("Carregando clínicas…");
+  expect(screen.queryByRole("link")).toBeNull();
+  expect(mounted).not.toHaveBeenCalled();
+  expect(sessionStorage.getItem(pref)).toBe(selected);
+  pending.resolve(Response.json(entry(user, [other])));
+  await screen.findByText(user + "/account");
+  expect(sessionStorage.getItem(pref)).toBeNull();
 });

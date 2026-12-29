@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import type { Membership, WorkspaceEntry } from "@/lib/api/me";
 import { destination, entryDestination, loginDestination } from "@/lib/workspace/routing";
 import AppEntryPage from "@/app/(workspace)/app/page";
@@ -77,7 +77,7 @@ it("keeps the selector accessible with one clinic and links by verified role", (
   sessionStorage.setItem(key, owner.clinic_id);
   access.mockReturnValue({ entry: account([manager]), membership: null });
   render(<ClinicsSelectorPage />);
-  expect(screen.getByRole("link", { name: "Beta Gerente" })).toHaveAttribute("href", beta + "/schedule");
+  expect(screen.getByRole("link", { name: "Abrir clínica Beta Gerente" })).toHaveAttribute("href", beta + "/schedule");
   expect(screen.getByRole("main")).toHaveAttribute("id", "conteudo-principal");
   expect(screen.queryByText("Alfa")).toBeNull();
   expect(replace).not.toHaveBeenCalled();
@@ -125,4 +125,53 @@ it("allows internal login destinations only", () => {
     alpha + "/dashboard?role=gestor", alpha + "/schedule#old", beta + "/%2f%2fexample.org"]) {
     expect(loginDestination(invalid)).toBe("/app");
   }
+});
+
+it.each([0, 2])("shows role homes and direct Agenda links with %i slots left", capacity => {
+  const enriched = { ...owner, patient_count: 812, professional_count: 374 };
+  access.mockReturnValue({ entry: account([enriched, manager], capacity), membership: null });
+  render(<ClinicsSelectorPage />);
+  const cards = within(screen.getByRole("list", { name: "Minhas clínicas" }));
+  expect(cards.getAllByRole("heading").map(h => h.textContent)).toEqual(["Alfa", "Beta"]);
+  expect(cards.getByRole("link", { name: "Abrir clínica Alfa Gestor" })).toHaveAttribute("href", alpha + "/dashboard");
+  expect(cards.getByRole("link", { name: "Abrir clínica Beta Gerente" })).toHaveAttribute("href", beta + "/schedule");
+  expect(cards.getByRole("link", { name: "Agenda de Alfa" })).toHaveAttribute("href", alpha + "/schedule");
+  expect(cards.getByRole("link", { name: "Agenda de Beta" })).toHaveAttribute("href", beta + "/schedule");
+  expect(cards.queryByText(/812|374|pacientes|profissionais/i)).toBeNull();
+  const setup = screen.queryByRole("link", { name: "Configurar nova clínica" });
+  if (capacity) expect(setup).toHaveAttribute("href", "/app/clinics/new");
+  else expect(setup).toBeNull();
+});
+
+it("switches from Gerente to Gestor keeping Agenda and dismisses without switching", () => {
+  path.mockReturnValue(beta + "/schedule");
+  access.mockReturnValue({ entry: account([manager, owner], 1), membership: manager });
+  render(<AppShell>Conteúdo</AppShell>);
+  const trigger = screen.getByText("Trocar de clínica");
+  const menu = trigger.closest("details")!;
+  fireEvent.click(trigger);
+  expect(menu.open).toBe(true);
+  const links = within(menu);
+  expect(links.getByText(/Beta · Gerente/)).toHaveAttribute("aria-current", "true");
+  const target = links.getByRole("link", { name: "Alfa · Gestor" });
+  expect(target).toHaveAttribute("href", alpha + "/schedule");
+  expect(links.getByRole("link", { name: "Ver todas as clínicas" })).toHaveAttribute("href", "/app/clinics");
+  expect(links.getByRole("link", { name: "Configurar nova clínica" })).toHaveAttribute("href", "/app/clinics/new");
+  target.focus();
+  fireEvent.keyDown(target, { key: "Escape" });
+  expect(menu.open).toBe(false);
+  expect(trigger).toHaveFocus();
+  fireEvent.click(trigger);
+  fireEvent.pointerDown(document.body);
+  expect(menu.open).toBe(false);
+  expect(sessionStorage.getItem(key)).toBe(manager.clinic_id);
+});
+
+it("keeps selector access with one clinic and no remaining allowance", () => {
+  path.mockReturnValue(alpha + "/dashboard");
+  access.mockReturnValue({ entry: account([owner]), membership: owner });
+  render(<AppShell>Conteúdo</AppShell>);
+  fireEvent.click(screen.getByText("Opções da clínica"));
+  expect(screen.getByRole("link", { name: "Ver todas as clínicas" })).toBeVisible();
+  expect(screen.queryByRole("link", { name: "Configurar nova clínica" })).toBeNull();
 });
