@@ -1,5 +1,6 @@
 """Playwright's loopback servers and per-test fixtures. Run from the repository root."""
 
+import json
 import os
 import signal
 import sys
@@ -54,6 +55,13 @@ def fixture(action, status, db, auth, client):
         result = db.execute("UPDATE app.clinic_memberships SET status='revoked' WHERE clinic_id=%s",
                             (clinics["gestor"],))
         assert result.rowcount == 1
+    elif action == "created-hours":
+        clinic, = created_ids()
+        rows = db.execute("""
+            SELECT weekday, to_char(start_local, 'HH24:MI'), to_char(end_local, 'HH24:MI')
+            FROM app.clinic_hours WHERE clinic_id=%s ORDER BY weekday, start_local
+        """, (clinic,))
+        print(json.dumps([{"weekday": day, "start": start, "end": end} for day, start, end in rows]))
     elif action in ("demote-created", "revoke-created"):
         role, status = ("gerente", "active") if action == "demote-created" else ("gestor", "revoked")
         result = db.execute("""

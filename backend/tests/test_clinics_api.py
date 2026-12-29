@@ -121,6 +121,7 @@ def test_commit_before_lost_response_and_equivalent_replay(local_client, local_r
         assert response.headers["cache-control"] == "private, no-store"
         assert len(read(local_client, auth)["memberships"]) == 1
         check_error(post(local_client, auth, key, GOLDEN | {"name": "Changed"}), 409, "idempotency_conflict")
+        assert db.execute("select name from app.clinics where id=%s", (clinic,)).fetchone() == (GOLDEN["name"],)
         db.execute("update app.clinic_memberships set status='revoked' where clinic_id=%s", (clinic,))
         for payload in (GOLDEN, GOLDEN | {"name": "Changed"}):
             check_error(post(local_client, auth, key, payload), 403, "access_denied")
@@ -189,10 +190,19 @@ def test_concurrent_http_creation(local_client, local_resources, same_key):
             assert other.status_code == 200 and other.json() == created.json()
         else:
             check_error(other, 403, "clinic_limit_reached")
+        winner = created.request.headers["Idempotency-Key"]
+        replay = post(local_client, auth, winner, payload)
+        assert replay.status_code == 200 and replay.json() == created.json()
         assert db.execute("""
-            select count(*) from app.audit_events a join app.clinic_hours h using (clinic_id)
-            where a.actor_id=%s
-        """, (actor,)).fetchone() == (10,)
+            select r.clinic_id, m.role, m.status, a.action
+            from app.clinic_creation_receipts r
+            join app.clinic_memberships m using (clinic_id)
+            join app.audit_events a using (clinic_id)
+            join local_purchases.allocations l using (clinic_id)
+            where r.actor_id=%s and m.user_id=r.actor_id and a.actor_id=r.actor_id
+        """, (actor,)).fetchall() == [(UUID(created.json()["clinic_id"]), "gestor", "active", "clinic.created")]
+        assert db.execute("select count(*) from app.clinic_hours where clinic_id=%s",
+                          (created.json()["clinic_id"],)).fetchone() == (10,)
 
 
 def test_failed_commit_and_private_database_error(local_client, local_resources, monkeypatch):

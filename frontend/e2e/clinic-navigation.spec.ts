@@ -1,3 +1,4 @@
+import type { Interval } from "../lib/workspace/operating-hours";
 import { api, clinics, expect, login, test } from "./fixtures";
 
 for (const scenario of ["outage", "revoked", "replay"] as const) {
@@ -9,9 +10,40 @@ for (const scenario of ["outage", "revoked", "replay"] as const) {
     await login(page, local.email, local.password);
     await page.getByRole("link", { name: "Configurar nova clínica" }).click();
     await page.getByLabel("Nome da clínica").fill("Clínica Primavera");
-    await page.getByLabel("E-mail de contato").fill(local.email);
+    const email = "contato@example.org";
+    await page.getByLabel("E-mail de contato").fill(email);
+    await page.getByLabel("E-mail institucional").fill(email);
+    await page.getByLabel(/Número de profissionais/).fill("200");
     await page.getByRole("button", { name: "Continuar para funcionamento" }).click();
-    await page.getByRole("button", { name: /Manhã/ }).click();
+    const submit = page.getByRole("button", { name: "Concluir e abrir dashboard" });
+    await expect(submit).toBeDisabled();
+
+    // Compare each browser to the same expected wire body and committed SQL rows.
+    const expectedHours: Interval[] = [];
+    if (scenario === "replay") {
+      for (const cell of ["Segunda-feira 12:00", "Terça-feira 09:00", "Terça-feira 13:00", "Terça-feira 14:00"]) {
+        await page.getByRole("button", { name: cell }).click();
+      }
+      expectedHours.push(
+        { weekday: 1, start: "12:00", end: "13:00" },
+        { weekday: 2, start: "09:00", end: "10:00" },
+        { weekday: 2, start: "13:00", end: "15:00" },
+      );
+    } else {
+      const split = scenario === "outage";
+      await page.getByRole("button", { name: split ? "Seg–Sex" : "Seg–Dom" }).click();
+      await page.getByRole("button", { name: /Manhã/ }).click();
+      if (split) await page.getByRole("button", { name: /Tarde/ }).click();
+      for (let weekday = 1; weekday <= (split ? 5 : 7); weekday++) {
+        expectedHours.push({ weekday, start: "08:00", end: "12:00" });
+        if (split) expectedHours.push({ weekday, start: "13:00", end: "18:00" });
+      }
+    }
+    const expected = {
+      name: "Clínica Primavera", address: null, contact_email: email, institutional_email: email,
+      professional_count_estimate: 200, timezone: "America/Sao_Paulo", operating_hours: expectedHours,
+    };
+    let originalKey = "";
 
     let posts = 0;
     let reads = 0;
@@ -23,6 +55,11 @@ for (const scenario of ["outage", "revoked", "replay"] as const) {
     });
     await page.route(clinics, async route => {
       posts++;
+      const key = route.request().headers()["idempotency-key"];
+      if (posts === 1) originalKey = key ?? "";
+      expect(originalKey).toBeTruthy();
+      expect(key).toBe(originalKey);
+      expect(route.request().postDataJSON()).toEqual(expected);
       const response = await route.fetch();
       expect(response.status()).toBe(posts === 1 ? 201 : 200);
       const body = await response.json();
@@ -35,7 +72,7 @@ for (const scenario of ["outage", "revoked", "replay"] as const) {
       }
       await route.fulfill({ response });
     });
-    await page.getByRole("button", { name: "Concluir e abrir dashboard" }).click();
+    await submit.click();
     if (scenario === "outage") {
       const retry = page.getByRole("button", { name: "Tentar abrir novamente" });
       await expect(retry).toBeVisible();
@@ -51,6 +88,7 @@ for (const scenario of ["outage", "revoked", "replay"] as const) {
       await expect(page.getByRole("main").getByRole("alert")).toHaveText("Clínica indisponível para esta conta.");
       await expect(page.getByText(/Primavera|Dashboard/)).toHaveCount(0);
       expect(await page.evaluate(k => sessionStorage.getItem(k), preference)).toBeNull();
+      expect(JSON.parse(local.run("created-hours"))).toEqual(expectedHours);
       expect(posts).toBe(1);
       return;
     } else {
@@ -61,6 +99,7 @@ for (const scenario of ["outage", "revoked", "replay"] as const) {
       await expect(page).toHaveURL("/app/" + clinicId + "/schedule");
       await expect(page.getByText("Dashboard")).toHaveCount(0);
     }
+    expect(JSON.parse(local.run("created-hours"))).toEqual(expectedHours);
     expect(posts).toBe(scenario === "replay" ? 2 : 1);
     await expect.poll(() => page.evaluate(k => sessionStorage.getItem(k), preference)).toBe(clinicId);
     await expect.poll(() => page.evaluate(k => sessionStorage.getItem(k), draft)).toBeNull();

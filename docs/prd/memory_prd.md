@@ -206,7 +206,11 @@ Passed `pnpm --dir frontend lint`, `pnpm --dir frontend typecheck` and `pnpm --d
 
 Passed `pnpm --dir frontend lint`, `pnpm --dir frontend exec eslint e2e/fixtures.ts e2e/clinic-navigation.spec.ts`, `pnpm --dir frontend typecheck` and `pnpm --dir frontend test` (128 passed, one opt-in email test skipped). Initial browser run exposed ambiguous alert assertions and two navigation timeouts. Scoped the denial assertion and guarded route replacement with a 15-second stalled transition recovery. Final `pnpm --dir frontend exec playwright test` passed all 18 on desktop and Pixel 7 emulation, including real local creation with simulated GET failure, revocation and lost response followed by replay as Gerente. Restored closed signup and verified empty fixtures, roles and mailbox on unlinked gradeleve-local. No migrations or build for this row. Unrelated docs/README.md edits remain unstaged.
 
-Next prompt — “Resume Stage 3 on PRD-01_02 for 02-V only. Run the planned isolated verification suites and map all 16 PRD-02 and 12 PRD-01 acceptance checks to evidence. Commit only passing task changes and stop.”
+### Stage 3 handoff · 2026-12-29 · 02-V
+
+All 16 PRD-02 and 12 PRD-01 acceptance checks passed locally. The [evidence map](02-V.md) records each result, commands, migrations, the transient frontend timeout and its passing rerun. Strengthened tests for persisted intervals, identical requests across browser profiles, conflict preservation and replay after a capacity race. No application or migration changes. Restored closed signup and verified empty fixtures on gradeleve-local. Unrelated docs/README.md edits remain unstaged.
+
+Next prompt — “Run Stage 4 of docs/cycle.md as an independent reviewer on PRD-01_02. Audit the full branch diff against development, run applicable isolated checks and map all 28 acceptance items to evidence. Report findings and stop without tracked edits, commits or merge.”
 
 ## Historical checkpoint · Before Stage 1
 

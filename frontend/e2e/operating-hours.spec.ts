@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { expect, login, test } from "./fixtures";
+import { clinics, expect, login, test } from "./fixtures";
 
 async function drag(page: Page, start: Locator, end: Locator, mobile: boolean) {
   await start.evaluate(node => node.scrollIntoView({ block: "center", behavior: "instant" }));
@@ -77,6 +77,14 @@ test("weekday hours, pointer strokes and keyboard produce the same normalized dr
   expect(await saved()).toHaveLength(7);
   await shortcut("Dia inteiro");
   await expect(table.getByRole("button", { pressed: true })).toHaveCount(91);
-  expect(await saved()).toEqual(Array.from({ length: 7 }, (_, day) =>
-    ({ weekday: day + 1, start: "07:00", end: "20:00" })));
+  const fullWeek = Array.from({ length: 7 }, (_, day) =>
+    ({ weekday: day + 1, start: "07:00", end: "20:00" }));
+  expect(await saved()).toEqual(fullWeek);
+  const created = page.waitForResponse(r => r.url() === clinics && r.request().method() === "POST");
+  await page.getByRole("button", { name: "Concluir e abrir dashboard" }).click();
+  const response = await created;
+  expect(response.status()).toBe(201);
+  expect(response.request().postDataJSON().operating_hours).toEqual(fullWeek);
+  await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
+  expect(JSON.parse(local.run("created-hours"))).toEqual(fullWeek);
 });

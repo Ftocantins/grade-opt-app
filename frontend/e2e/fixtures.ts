@@ -8,7 +8,7 @@ export const api = "http://127.0.0.1:8000/me";
 export const clinics = "http://127.0.0.1:8000/clinics";
 export const auth = "http://127.0.0.1:55321/auth/v1";
 const site = "http://127.0.0.1:3000";
-type Action = "purchase" | "account" | "denied" | "gerente" | "gestor" | "revoke" | "demote-created" | "revoke-created" | "cleanup";
+type Action = "purchase" | "account" | "denied" | "gerente" | "gestor" | "revoke" | "created-hours" | "demote-created" | "revoke-created" | "cleanup";
 
 function scenario() {
   const id = randomUUID().replaceAll("-", "");
