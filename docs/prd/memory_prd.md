@@ -150,7 +150,13 @@ Stage 5 follow-up — WIREFLOW still describes disabled forms, a prototype bypas
 
 Verified the empty unlinked gradeleve-local stack and 54 baseline checks. Ran `supabase db reset --local`, `supabase db lint --local --schema app,local_purchases --fail-on error` (clean) and `supabase test db --local` (85 passed across four files). The 31 new checks include split days, noon, touching intervals, invalid boundaries, overlap, duplicate receipts, audit integrity and RLS under temporary read grants. Verified rollback left the tables empty and `supabase migration list --local` showed all three migrations.
 
-Next prompt — “Resume Stage 3 on PRD-01_02 for 02-D2a only. Implement the restricted clinic creation function and policies without granting runtime execution. Run the complete isolated SQL suite, commit only passing changes and stop.”
+### Stage 3 handoff · 2026-12-29 · 02-D2a
+
+02-D2a passed on PRD-01_02. Migration `20261229083500_restricted_clinic_creation.sql` adds `app.create_clinic(key uuid, payload jsonb, request_id uuid)` and scoped policies for its dedicated NOLOGIN owner `gradeleve_clinic_creator`. The function takes normalized input, derives the actor from local scope, generates the clinic ID and restores prior clinic scope. It returns clinic_id, creator_user_id and replay=false. Runtime and browser execution remain denied. Keep execution private until 02-D2b implements replay, locking and capacity allocation. Strict API validation and normalization belong to 02-B1.
+
+Verified the empty unlinked gradeleve-local instance and 85 baseline tests. Passed `supabase db reset --local`, `supabase db lint --local --schema app,local_purchases --fail-on error` and `supabase test db --local` (107 tests in five files). The 22 new checks cover privileges, actor and clinic scope, successful writes and failure rollback. A separate local Python/psycopg transaction using the pgTAP payload and a temporary execution grant verified one clinic, one active Gestor, ten intervals, one audit and one receipt after commit. Verified cleared context and runtime denial, removed synthetic rows and confirmed empty tables.
+
+Next prompt — “Resume Stage 3 on PRD-01_02 for 02-D2b only. Implement replay and capacity locking, local allocation and restricted execution. Run the planned concurrency, rollback and isolated regression checks. Commit only passing changes and stop.”
 
 ## Historical checkpoint · Before Stage 1
 
