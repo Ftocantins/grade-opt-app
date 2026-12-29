@@ -154,3 +154,49 @@ test("reviews an uncertain Escala creation after reauthentication with spare cap
   expect(keys).toHaveLength(3);
   local.run("created-hours"); // Fixture lookup requires exactly one receipt.
 });
+
+test("requires conflict review through the clinic menu and direct setup links", async ({ page, local }) => {
+  local.run("escala");
+  local.run("account");
+  await login(page, local.email, local.password);
+  const create = page.getByRole("link", { name: "Configurar nova clínica" });
+  await create.click();
+  await page.getByLabel("Nome da clínica").fill("Clínica Alterada");
+  await page.getByLabel("E-mail de contato").fill("contato@example.org");
+  await page.getByRole("button", { name: "Continuar para funcionamento" }).click();
+  await page.getByRole("button", { name: /Manhã/ }).click();
+
+  // Commit a different valid name under this key before forwarding the browser's request.
+  let posts = 0;
+  await page.route(clinics, async route => {
+    posts++;
+    if (posts === 1) {
+      const original = await route.fetch({ postData: { ...route.request().postDataJSON(), name: "Clínica Original" } });
+      expect(original.status()).toBe(201);
+    }
+    await route.continue();
+  });
+  const result = page.waitForResponse(r => r.url() === clinics && r.request().method() === "POST");
+  await page.getByRole("button", { name: "Concluir e abrir dashboard" }).click();
+  expect((await result).status()).toBe(409);
+  const review = page.getByRole("button", { name: "Já conferi minhas clínicas" });
+  const notice = page.getByText("Esta solicitação já foi usada com outros dados.");
+  await expect(review).toBeVisible();
+  await expect(notice).toBeVisible();
+  await page.getByRole("link", { name: "Clínica Original Gestor" }).click();
+  await page.getByText("Opções da clínica").click();
+  await create.click();
+  await expect(review).toBeVisible();
+  await expect(notice).toBeVisible();
+  await page.goto("/app/clinics/new");
+  await expect(review).toBeVisible();
+  await expect(page.getByLabel("Nome da clínica")).toHaveCount(0);
+  await page.goto("/app/clinics");
+  await expect(review).toBeVisible();
+  await expect(create).toHaveCount(0);
+  await review.click();
+  await create.click();
+  await expect(page.getByLabel("Nome da clínica")).toHaveValue("");
+  expect(posts).toBe(1);
+  local.run("created-hours"); // Exactly one creation receipt.
+});

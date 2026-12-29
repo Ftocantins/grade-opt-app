@@ -79,20 +79,37 @@ const prefix = "gradeleve-onboarding-draft-v2:";
 // original account until it checks its clinics or explicitly signs out.
 export const creationReviewKey = "gradeleve:creation-review";
 
-export function needsCreationReview(userId: string, draft: Draft) {
-  if (draft.pendingKey || draft.committedClinicId) return false;
+let temporaryConflict: string | undefined;
+
+export function recordCreationConflict(userId: string) {
+  // A 409 ends this intent. Never retain its body or offer to resend it.
+  saveDraft(userId, null);
   try {
-    return sessionStorage.getItem(creationReviewKey) === userId;
+    sessionStorage.setItem(creationReviewKey, "conflict:" + userId);
   } catch {
-    return false;
+    temporaryConflict = userId;
   }
 }
 
-export function acknowledgeCreationReview(userId: string) {
+export function creationReviewReason(userId: string, draft: Draft) {
+  if (temporaryConflict === userId) return "idempotency_conflict";
   try {
-    if (sessionStorage.getItem(creationReviewKey) === userId) sessionStorage.removeItem(creationReviewKey);
+    const marker = sessionStorage.getItem(creationReviewKey);
+    if (marker === "conflict:" + userId) return "idempotency_conflict";
+    if (marker === userId && !draft.pendingKey && !draft.committedClinicId) return "lost";
   } catch {
-    // When storage is unavailable, the selector uses the lost-request fragment.
+    // The lost-request fragment also works when storage is disabled.
+  }
+  return null;
+}
+
+export function acknowledgeCreationReview(userId: string) {
+  if (temporaryConflict === userId) temporaryConflict = undefined;
+  try {
+    const marker = sessionStorage.getItem(creationReviewKey);
+    if (marker === userId || marker === "conflict:" + userId) sessionStorage.removeItem(creationReviewKey);
+  } catch {
+    // Storage is disabled.
   }
 }
 
@@ -100,6 +117,7 @@ export function acknowledgeCreationReview(userId: string) {
 let fallback: { userId: string; draft: Draft } | undefined;
 
 export function forgetDraftMemory() {
+  temporaryConflict = undefined;
   fallback = undefined;
 }
 
@@ -150,7 +168,7 @@ export function saveDraft(userId: string, draft: Draft | null) {
       draft.committedClinicId ? { committedClinicId: draft.committedClinicId } : draft
     ));
     else sessionStorage.removeItem(prefix + userId);
-    forgetDraftMemory();
+    fallback = undefined;
     return { draft: draft ?? initialDraft, temporary: false };
   } catch {
     fallback = { userId, draft: draft ?? initialDraft };

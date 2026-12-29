@@ -6,14 +6,16 @@ import { ArrowRight, Building2, CalendarDays, Plus } from "lucide-react";
 import { WorkspaceHeader } from "@/components/workspace/app-shell";
 import { ButtonLink } from "@/components/ui/button";
 import { useWorkspaceAccess } from "@/lib/auth/workspace-access";
-import { acknowledgeCreationReview, loadDraft, needsCreationReview } from "@/lib/workspace/onboarding";
+import { acknowledgeCreationReview, creationReviewReason, loadDraft } from "@/lib/workspace/onboarding";
 import { destination } from "@/lib/workspace/routing";
 
 export default function ClinicsSelectorPage() {
   const { entry } = useWorkspaceAccess();
   const { draft } = loadDraft(entry.user.id);
   const committed = draft.committedClinicId;
-  const reason = needsCreationReview(entry.user.id, draft) ? "lost" : window.location.hash.slice(1);
+  // A stale conflict URL must not re-arm review after acknowledgment or account change.
+  const fragment = window.location.hash.slice(1);
+  const reason = creationReviewReason(entry.user.id, draft) ?? (fragment === "idempotency_conflict" ? "" : fragment);
   const notice = Object.hasOwn(notices, reason) ? notices[reason as keyof typeof notices] : null;
   const [reviewed, setReviewed] = useState(false);
   const review = reason === "lost" || reason === "idempotency_conflict";

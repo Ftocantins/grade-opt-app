@@ -282,3 +282,54 @@ it("falls back to a fixed review destination when the tab cannot retain an inten
     blocked.mockRestore();
   }
 });
+
+it("blocks direct setup after a conflict until the same account acknowledges or logs out", async () => {
+  request.mockResolvedValue(error(409, "idempotency_conflict"));
+  await sendFromWizard();
+  cleanup();
+  router.replace.mockClear();
+  history.replaceState(null, "", "/app/clinics/new");
+  render(<ClinicSetupPage />);
+  expect(screen.queryByLabelText("Nome da clínica")).toBeNull();
+  expect(router.replace).toHaveBeenCalledWith("/app/clinics#idempotency_conflict");
+  cleanup();
+
+  access.mockReturnValue({ entry: { user: { id: clinic }, memberships: [], clinic_creation: { allowed: true } } });
+  render(<ClinicSetupPage />);
+  expect(screen.getByLabelText("Nome da clínica")).toHaveValue("");
+  cleanup();
+  allow(true);
+  render(<ClinicsSelectorPage />);
+  expect(screen.getByRole("alert")).toHaveTextContent("Esta solicitação já foi usada com outros dados.");
+  expect(screen.queryByText("Configurar nova clínica")).toBeNull();
+  cleanup();
+
+  clearAccountState();
+  render(<ClinicSetupPage />);
+  expect(screen.getByLabelText("Nome da clínica")).toHaveValue("");
+  expect(request).toHaveBeenCalledOnce();
+});
+
+it("retains conflict review in memory when tab storage rejects writes and ignores stale links after review", async () => {
+  const blocked = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("blocked"); });
+  try {
+    request.mockResolvedValue(error(409, "idempotency_conflict"));
+    await sendFromWizard();
+    cleanup();
+    router.replace.mockClear();
+    render(<ClinicSetupPage />);
+    expect(router.replace).toHaveBeenCalledWith("/app/clinics#idempotency_conflict");
+    cleanup();
+    history.replaceState(null, "", "/app/clinics#idempotency_conflict");
+    render(<ClinicsSelectorPage />);
+    fireEvent.click(screen.getByText("Já conferi minhas clínicas"));
+    cleanup();
+    render(<ClinicsSelectorPage />);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByText("Configurar nova clínica")).toBeVisible();
+    expect(request).toHaveBeenCalledOnce();
+  } finally {
+    blocked.mockRestore();
+    clearAccountState();
+  }
+});

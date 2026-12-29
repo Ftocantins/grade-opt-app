@@ -7,7 +7,8 @@ import { postClinic, type notices } from "@/lib/api/clinics";
 import { OperatingHoursGrid } from "./availability-grid";
 import { Button } from "@/components/ui/button";
 import {
-  initialDraft, loadDraft, needsCreationReview, saveDraft, submissionBody, validateIdentity, timeZones, type Draft, type Errors, type Field,
+  creationReviewReason, initialDraft, loadDraft, recordCreationConflict, saveDraft, submissionBody,
+  validateIdentity, timeZones, type Draft, type Errors, type Field,
 } from "@/lib/workspace/onboarding";
 
 const ZoneOptions = memo(function ZoneOptions() {
@@ -62,8 +63,8 @@ export function OnboardingWizard({ userId, allowed = true, onBusy, onCommitted }
   const [hoursError, setHoursError] = useState(false);
   const active = useRef<AbortController | null>(null);
   const focusInvalid = useRef(false);
-  const lost = needsCreationReview(userId, draft)
-    || (!draft.pendingKey && !draft.committedClinicId && location.hash === "#confirmar-criacao");
+  const requiredReview = review ?? creationReviewReason(userId, draft)
+    ?? (!draft.pendingKey && !draft.committedClinicId && location.hash === "#confirmar-criacao" ? "lost" : null);
 
   useEffect(() => () => active.current?.abort(), []);
 
@@ -116,7 +117,8 @@ export function OnboardingWizard({ userId, allowed = true, onBusy, onCommitted }
       update({ ...initialDraft, committedClinicId: result.clinicId });
       onCommitted?.();
     } else if (result.state === "review") {
-      saveDraft(userId, null);
+      if (result.reason === "idempotency_conflict") recordCreationConflict(userId);
+      else saveDraft(userId, null);
       setReview(result.reason);
     } else {
       const invalid: Errors = {};
@@ -193,7 +195,7 @@ export function OnboardingWizard({ userId, allowed = true, onBusy, onCommitted }
     );
   }
 
-  if (lost || review) return <RefreshSelector reason={review ?? "lost"} />;
+  if (requiredReview) return <RefreshSelector reason={requiredReview} />;
   if (draft.committedClinicId) return <p role="status">Clínica criada.</p>;
   if (busy) return <p role="status" aria-busy="true">Criando clínica…</p>;
   if (draft.pendingKey) return (
