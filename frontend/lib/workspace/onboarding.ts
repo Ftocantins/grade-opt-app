@@ -66,8 +66,10 @@ export interface Draft {
   step: 1 | 2;
   form: ClinicForm & { operating_hours: Interval[] };
   targetDays: DayOfWeek[];
-  pendingKey: null;
-  committedClinicId: null;
+  pendingKey: string | null;
+  body?: string;
+  retryAt?: number;
+  committedClinicId: string | null;
 }
 
 export const initialDraft: Draft = { step: 1, form: { ...emptyForm, operating_hours: [] }, targetDays: week, pendingKey: null, committedClinicId: null };
@@ -80,15 +82,33 @@ export function forgetDraftMemory() {
   fallback = undefined;
 }
 
+export function submissionBody(form: Draft["form"]) {
+  const { identity, errors } = validateIdentity(form);
+  if (Object.keys(errors).length || !form.operating_hours.length) return null;
+  return JSON.stringify({ ...identity, operating_hours: form.operating_hours });
+}
+
+const keyPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
 function parseDraft(raw: string): Draft {
   const saved = JSON.parse(raw);
+  if (typeof saved?.committedClinicId === "string" && keyPattern.test(saved.committedClinicId)) {
+    return { ...initialDraft, committedClinicId: saved.committedClinicId };
+  }
   if (!saved?.form || (saved.step !== 1 && saved.step !== 2)
-      || saved.pendingKey !== null || saved.committedClinicId !== null
+      || saved.committedClinicId !== null
       || !fields.every(key => typeof saved.form[key] === "string")) return initialDraft;
-  const form = Object.fromEntries(fields.map(key => [key, saved.form[key]])) as ClinicForm;
+  const identity = Object.fromEntries(fields.map(key => [key, saved.form[key]])) as ClinicForm;
+  const form = { ...identity, operating_hours: restoreHours(saved.form.operating_hours) };
   const step = saved.step === 2 && !Object.keys(validateIdentity(form).errors).length ? 2 : 1;
   const targetDays = Array.isArray(saved.targetDays) ? week.filter(day => saved.targetDays.includes(day)) : week;
-  return { ...initialDraft, form: { ...form, operating_hours: restoreHours(saved.form.operating_hours) }, targetDays, step };
+  const draft: Draft = { ...initialDraft, form, targetDays, step };
+  if (saved.pendingKey === null) return draft;
+  // Never rebuild a changed request under an existing key or send arbitrary stored JSON.
+  if (step !== 2 || typeof saved.pendingKey !== "string" || !keyPattern.test(saved.pendingKey)
+      || typeof saved.body !== "string" || saved.body !== submissionBody(form)) return initialDraft;
+  return { ...draft, pendingKey: saved.pendingKey, body: saved.body,
+    retryAt: Number.isSafeInteger(saved.retryAt) ? saved.retryAt : undefined };
 }
 
 export function loadDraft(userId: string) {
@@ -103,7 +123,9 @@ export function loadDraft(userId: string) {
 
 export function saveDraft(userId: string, draft: Draft | null) {
   try {
-    if (draft) sessionStorage.setItem(prefix + userId, JSON.stringify(draft));
+    if (draft) sessionStorage.setItem(prefix + userId, JSON.stringify(
+      draft.committedClinicId ? { committedClinicId: draft.committedClinicId } : draft
+    ));
     else sessionStorage.removeItem(prefix + userId);
     forgetDraftMemory();
     return { draft: draft ?? initialDraft, temporary: false };

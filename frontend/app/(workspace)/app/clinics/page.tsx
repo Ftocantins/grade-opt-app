@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+import { notices } from "@/lib/api/clinics";
 import { ArrowRight, Building2, CalendarDays, Plus } from "lucide-react";
 import { WorkspaceHeader } from "@/components/workspace/app-shell";
 import { ButtonLink } from "@/components/ui/button";
@@ -8,12 +10,18 @@ import { destination } from "@/lib/workspace/routing";
 
 export default function ClinicsSelectorPage() {
   const { entry } = useWorkspaceAccess();
+  const reason = window.location.hash.slice(1);
+  const notice = Object.hasOwn(notices, reason) ? notices[reason as keyof typeof notices] : null;
+  const [reviewed, setReviewed] = useState(false);
+  const review = reason === "lost" || reason === "idempotency_conflict";
   return (
     <>
       <WorkspaceHeader />
       <main id="conteudo-principal" tabIndex={-1} className="mx-auto max-w-3xl px-5 py-10 sm:py-16">
         <p className="mb-3 text-sm font-medium break-all text-primary">{entry.user.email}</p>
         <h1 className="type-heading-sm">{entry.memberships.length ? "Escolha uma clínica" : "Você ainda não tem uma clínica."}</h1>
+        {notice && <p role="alert" className="mt-4 font-medium text-red-800">{notice}</p>}
+        {review && <p className="mt-2">Confira se a clínica já aparece na lista antes de iniciar uma nova criação.</p>}
         {entry.memberships.length > 0 && (
           <ul aria-label="Minhas clínicas" className="mt-7 grid gap-4 sm:grid-cols-2">
             {entry.memberships.map(member => (
@@ -44,7 +52,11 @@ export default function ClinicsSelectorPage() {
           </ul>
         )}
         <div className="mt-8 border-t border-rule pt-6">
-          {entry.clinic_creation.allowed ? (
+          {entry.clinic_creation.allowed && review && !reviewed ? (
+            <button type="button" className="min-h-11 text-primary underline" onClick={() => setReviewed(true)}>
+              Já conferi minhas clínicas
+            </button>
+          ) : entry.clinic_creation.allowed ? (
             <ButtonLink href="/app/clinics/new"><Plus size={18} aria-hidden="true" />Configurar nova clínica</ButtonLink>
           ) : <p className="text-sm text-secondary">Criação de clínica indisponível.</p>}
         </div>

@@ -77,10 +77,25 @@ function expired() {
   return new Response(null, { status: 401 });
 }
 
-// For reads only. The API still verifies the bearer and authorizes each read.
+// Writes may use the bounded refresh only with a frozen, actor-bound intent.
+export function sessionWrite(
+  userId: string,
+  intent: Readonly<{ pendingKey: string; body: string }>,
+  send: (token: string, key: string, body: string) => Promise<Response>,
+  signal: AbortSignal,
+) {
+  const { pendingKey, body } = intent;
+  return withRefresh((token, subject) => {
+    if (subject !== userId) throw new Error("Account changed");
+    return send(token, pendingKey, body);
+  }, signal);
+}
+
+export const sessionRead = withRefresh;
+
 // A transport failure is retryable by the user and never signs them out.
-export async function sessionRead(
-  read: (accessToken: string, subject: string) => Promise<Response>,
+async function withRefresh(
+  request: (accessToken: string, subject: string) => Promise<Response>,
   signal?: AbortSignal,
 ): Promise<Response> {
   const unavailable = () => new Response(null, { status: 503 });
@@ -91,7 +106,7 @@ export async function sessionRead(
     signal?.throwIfAborted();
     if (error && (!error.status || error.status >= 500 || error.status === 429)) return unavailable();
     if (!session || error) return expired();
-    const response = await read(session.access_token, session.user.id);
+    const response = await request(session.access_token, session.user.id);
     signal?.throwIfAborted();
     if (response.status !== 401) return response;
 
@@ -104,7 +119,7 @@ export async function sessionRead(
     const next = refreshed.data.session;
     if (!next) return expired();
     if (next.user.id !== session.user.id) return new Response(null, { status: 401 });
-    const retry = await read(next.access_token, next.user.id);
+    const retry = await request(next.access_token, next.user.id);
     signal?.throwIfAborted();
     return retry.status === 401 ? expired() : retry;
   } catch {

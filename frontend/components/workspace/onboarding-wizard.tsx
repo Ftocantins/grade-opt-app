@@ -2,10 +2,12 @@
 
 import { memo, useEffect, useRef, useState } from "react";
 import { ArrowRight, Minus, Plus } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { postClinic, type notices } from "@/lib/api/clinics";
 import { OperatingHoursGrid } from "./availability-grid";
 import { Button } from "@/components/ui/button";
 import {
-  loadDraft, saveDraft, validateIdentity, timeZones, type Draft, type Errors, type Field,
+  initialDraft, loadDraft, saveDraft, submissionBody, validateIdentity, timeZones, type Draft, type Errors, type Field,
 } from "@/lib/workspace/onboarding";
 
 const ZoneOptions = memo(function ZoneOptions() {
@@ -21,18 +23,116 @@ const labels = {
   timezone: "Fuso horário",
 };
 
-export function OnboardingWizard({ userId }: { userId: string }) {
+function RefreshSelector({ reason }: { reason: keyof typeof notices }) {
+  const router = useRouter();
+  useEffect(() => {
+    router.replace("/app/clinics#" + reason);
+  }, [router, reason]);
+  return <p role="status">Atualizando suas clínicas…</p>;
+}
+
+function RetryButton({ until, retry }: { until: number; retry: () => void }) {
+  const [seconds, setSeconds] = useState(() => Math.ceil((until - Date.now()) / 1000));
+  useEffect(() => {
+    if (!until) return;
+    const timer = setInterval(() => {
+      const remaining = Math.ceil((until - Date.now()) / 1000);
+      setSeconds(remaining);
+      if (remaining <= 0) clearInterval(timer);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [until]);
+  return <Button disabled={seconds > 0} onClick={retry}>
+    {seconds > 0 ? "Tente novamente em " + seconds + " s." : "Tentar novamente"}
+  </Button>;
+}
+
+export function OnboardingWizard({ userId, allowed = true, onBusy }: {
+  userId: string; allowed?: boolean; onBusy?: (busy: boolean) => void;
+}) {
   const [{ draft, temporary }, setState] = useState(() => loadDraft(userId));
   const [errors, setErrors] = useState<Errors>({});
   const heading = useRef<HTMLHeadingElement>(null);
   const { step, form } = draft;
   const count = form.professional_count_estimate;
 
+  const [requestId, setRequestId] = useState<string>();
+  const [review, setReview] = useState<keyof typeof notices>();
+  const [busy, setBusy] = useState(false);
+  const [hoursError, setHoursError] = useState(false);
+  const active = useRef<AbortController | null>(null);
+  const focusInvalid = useRef(false);
+  const lost = !draft.pendingKey && !draft.committedClinicId && location.hash === "#confirmar-criacao";
+
+  useEffect(() => () => active.current?.abort(), []);
+
   useEffect(() => { heading.current?.focus(); }, [step]);
+  useEffect(() => {
+    if (!focusInvalid.current) return;
+    focusInvalid.current = false;
+    const first = Object.keys(labels).find(key => Object.hasOwn(errors, key));
+    if (first) document.getElementById(first)?.focus();
+    else if (hoursError) document.querySelector<HTMLButtonElement>("table button")?.focus();
+  }, [errors, hoursError]);
+
+  async function submit() {
+    if (active.current || (!allowed && !draft.pendingKey) || (draft.retryAt ?? 0) > Date.now()) return;
+    const body = draft.body ?? submissionBody(form);
+    if (!body) return;
+    const intent = { pendingKey: draft.pendingKey ?? crypto.randomUUID(), body };
+    const pending = { ...draft, ...intent };
+    // A non-sensitive marker survives reload even if the tab cannot save the draft.
+    history.replaceState(history.state, "", "#confirmar-criacao");
+    setState(saveDraft(userId, pending));
+    const controller = new AbortController();
+    active.current = controller;
+    function lock(value: boolean) {
+      setBusy(value);
+      onBusy?.(value);
+    }
+    setRequestId(undefined);
+    lock(true);
+    const timer = setTimeout(() => {
+      controller.abort();
+      active.current = null;
+      lock(false);
+    }, 15000);
+    controller.signal.addEventListener("abort", () => clearTimeout(timer), { once: true });
+    const result = await postClinic(userId, intent, controller.signal);
+    if (controller.signal.aborted) return;
+    clearTimeout(timer);
+    active.current = null;
+    lock(false);
+    if (result.state === "expired") return;
+    if (result.state === "retry") {
+      setRequestId(result.requestId);
+      if (result.seconds) setState(saveDraft(userId, { ...pending, retryAt: Date.now() + result.seconds * 1000 }));
+      return;
+    }
+
+    history.replaceState(history.state, "", location.pathname);
+    if (result.state === "created") {
+      update({ ...initialDraft, committedClinicId: result.clinicId });
+    } else if (result.state === "review") {
+      saveDraft(userId, null);
+      setReview(result.reason);
+    } else {
+      const invalid: Errors = {};
+      for (const key of Object.keys(labels) as Field[]) {
+        if (result.paths.includes(key)) invalid[key] = "Revise o campo " + labels[key] + ".";
+      }
+      const identityError = Object.keys(invalid).length > 0;
+      update({ ...initialDraft, form, targetDays: draft.targetDays, step: identityError ? 1 : 2 });
+      focusInvalid.current = true;
+      setErrors(invalid);
+      setHoursError(!identityError);
+    }
+  }
 
   function update(next: Draft | null) {
     setState(saveDraft(userId, next));
     setErrors({});
+    setHoursError(false);
   }
 
   function change(key: Field, value: string) {
@@ -91,6 +191,19 @@ export function OnboardingWizard({ userId }: { userId: string }) {
     );
   }
 
+  if (lost || review) return <RefreshSelector reason={review ?? "lost"} />;
+  if (draft.committedClinicId) return <p role="status">Clínica criada.</p>;
+  if (busy) return <p role="status" aria-busy="true">Criando clínica…</p>;
+  if (draft.pendingKey) return (
+    <div className="space-y-4">
+      <p role="alert">Não foi possível confirmar a criação.</p>
+      {requestId && <p className="break-all text-sm">Código de suporte {requestId}</p>}
+      {temporary && <p>O rascunho ficará disponível apenas nesta página.</p>}
+      <RetryButton until={draft.retryAt ?? 0} retry={submit} />
+    </div>
+  );
+  if (!allowed) return <p role="status">Criação de clínica indisponível.</p>;
+
   return (
     <section className="space-y-5 rounded-3xl border border-rule bg-surface p-5 shadow-subtle sm:p-8">
       <p className="text-sm font-medium text-primary">Etapa {step} de 2</p>
@@ -134,10 +247,14 @@ export function OnboardingWizard({ userId }: { userId: string }) {
         </form>
       ) : (
         <>
+          {hoursError && <p role="alert">Revise os horários de funcionamento antes de continuar.</p>}
           <OperatingHoursGrid value={form.operating_hours} targets={draft.targetDays}
             onTargets={targetDays => update({ ...draft, targetDays })}
             onChange={operating_hours => update({ ...draft, form: { ...form, operating_hours } })} />
-          <Button variant="outline" onClick={() => update({ ...draft, step: 1 })}>Voltar</Button>
+          <div className="flex flex-wrap justify-between gap-3">
+            <Button variant="outline" onClick={() => update({ ...draft, step: 1 })}>Voltar</Button>
+            <Button disabled={!form.operating_hours.length} onClick={submit}>Concluir e abrir dashboard</Button>
+          </div>
         </>
       )}
     </section>

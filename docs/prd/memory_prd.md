@@ -194,7 +194,13 @@ UI passed with `pnpm --dir frontend lint`, `pnpm --dir frontend typecheck` and `
 
 Passed `pnpm --dir frontend lint`, `pnpm --dir frontend exec eslint e2e/operating-hours.spec.ts`, `pnpm --dir frontend typecheck`, `pnpm --dir frontend test` (110 passed, one opt-in email test skipped) and `pnpm --dir frontend exec playwright test` (12 passed). After fixing test query cost and scroll timing, the final suites ran sequentially. Desktop and Pixel 7 emulation verified identical draft intervals for noon, split hours, painting, erasing, keyboard input, Back, reload and shortcuts. Restored closed signup on gradeleve-local and verified empty fixtures, test roles and mailbox. Unrelated docs/README.md edits excluded.
 
-Next prompt — “Resume Stage 3 on PRD-01_02 for 02-F3a only. Implement clinic submission, frozen payload and idempotency key, timeout and retry recovery. Run the planned frontend and isolated clinic API checks, commit only passing changes and stop.”
+### Stage 3 handoff · 2026-12-29 · 02-F3a
+
+02-F3a passed on PRD-01_02. Submission stores the normalized seven-field JSON string and UUIDv4 before the first POST. The wizard locks for up to 15 seconds. Unconfirmed attempts retain the same body and key across retry and reload, including after capacity is exhausted. A URL fragment marks an unresolved attempt without storing credentials or form data in the URL. Missing local state on reload and conflicts send users to the refreshed selector for explicit review. A 422 releases the key for correction. A confirmed 201 or replayed 200 leaves only committedClinicId in storage and a success message. Implement GET-only opening, membership verification and clearing that marker after navigation in 02-F3b.
+
+Passed `pnpm --dir frontend lint`, `pnpm --dir frontend typecheck` and `pnpm --dir frontend test` (125 passed including 15 submission cases, one opt-in email test skipped). Frontend tests simulated HTTP responses. `GRADELEVE_TEST_LOCAL_DB=1 .venv/bin/python -m pytest backend/tests -k clinics -q --tb=short` passed 79 on unlinked gradeleve-local, with empty fixture tables, test roles and mailbox verified before and after. No browser suite or migration in this row. Excluded unrelated docs/README.md changes.
+
+Next prompt — “Resume Stage 3 on PRD-01_02 for 02-F3b only. Implement committed clinic navigation, GET-only recovery, current-role routing and the empty dashboard. Run the planned frontend and isolated browser checks, commit only passing changes and stop.”
 
 ## Historical checkpoint · Before Stage 1
 
