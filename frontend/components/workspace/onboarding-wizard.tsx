@@ -7,7 +7,7 @@ import { postClinic, type notices } from "@/lib/api/clinics";
 import { OperatingHoursGrid } from "./availability-grid";
 import { Button } from "@/components/ui/button";
 import {
-  initialDraft, loadDraft, saveDraft, submissionBody, validateIdentity, timeZones, type Draft, type Errors, type Field,
+  initialDraft, loadDraft, needsCreationReview, saveDraft, submissionBody, validateIdentity, timeZones, type Draft, type Errors, type Field,
 } from "@/lib/workspace/onboarding";
 
 const ZoneOptions = memo(function ZoneOptions() {
@@ -62,7 +62,8 @@ export function OnboardingWizard({ userId, allowed = true, onBusy, onCommitted }
   const [hoursError, setHoursError] = useState(false);
   const active = useRef<AbortController | null>(null);
   const focusInvalid = useRef(false);
-  const lost = !draft.pendingKey && !draft.committedClinicId && location.hash === "#confirmar-criacao";
+  const lost = needsCreationReview(userId, draft)
+    || (!draft.pendingKey && !draft.committedClinicId && location.hash === "#confirmar-criacao");
 
   useEffect(() => () => active.current?.abort(), []);
 

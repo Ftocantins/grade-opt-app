@@ -1,11 +1,12 @@
-import { forgetDraftMemory } from "@/lib/workspace/onboarding";
+import { creationReviewKey, forgetDraftMemory } from "@/lib/workspace/onboarding";
 import { browserClient } from "./browser";
 import type { EntryResult } from "./entry";
 import { forgetRecovery, signOutRecovery } from "./recovery";
 
-export function clearAccountState() {
+export function clearAccountState(reason: "logout" | "expired" = "logout") {
   forgetDraftMemory();
   try {
+    if (reason === "logout") sessionStorage.removeItem(creationReviewKey);
     for (const key of Object.keys(sessionStorage)) {
       if (key.startsWith("gradeleve:active:") || key.startsWith("gradeleve-onboarding-draft-v2:")
           || key === "gradeleve-onboarding-draft-v1") sessionStorage.removeItem(key);
@@ -72,7 +73,7 @@ export function watchSession(onEnd: () => void) {
 }
 
 function expired() {
-  clearAccountState();
+  clearAccountState("expired");
   window.dispatchEvent(new Event("gradeleve:expired"));
   return new Response(null, { status: 401 });
 }

@@ -29,8 +29,8 @@ def fixture(action, status, db, auth, client):
             JOIN auth.users u ON r.actor_id=u.id WHERE u.email=%s
         """, (email,))]
 
-    if action == "purchase":
-        seed_purchase(db, email, "Essencial")
+    if action in ("purchase", "escala"):
+        seed_purchase(db, email, "Escala" if action == "escala" else "Essencial")
     elif action == "denied":
         assert not db.execute("SELECT 1 FROM auth.users WHERE email=%s", (denied,)).fetchone()
     elif action == "account":

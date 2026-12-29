@@ -3,6 +3,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import ClinicSetupPage from "@/app/(workspace)/app/clinics/new/page";
 import ClinicsSelectorPage from "@/app/(workspace)/app/clinics/page";
 import { initialDraft, loadDraft, saveDraft } from "@/lib/workspace/onboarding";
+import { clearAccountState } from "@/lib/auth/session";
+import { expiredDestination, loginDestination } from "@/lib/workspace/routing";
 import { postClinic } from "@/lib/api/clinics";
 
 const { auth, access, router } = vi.hoisted(() => ({
@@ -241,4 +243,42 @@ it("offers a fresh membership check when an authorized router transition stalls"
   expect(refreshAfterCreation).toHaveBeenCalledOnce();
   expect(loadDraft(user).draft.committedClinicId).toBe(clinic);
   expect(request).not.toHaveBeenCalled();
+});
+
+it("limits unresolved creation review to the original account and clears it on logout", async () => {
+  request.mockResolvedValue(new Response(null, { status: 401 }));
+  auth.refreshSession.mockResolvedValue({ error: { status: 400 } });
+  await sendFromWizard();
+  cleanup();
+  const destination = expiredDestination(location.pathname, location.hash);
+  expect(destination).toBe("/app/clinics/new");
+  history.replaceState(null, "", destination);
+  expect(sessionStorage.getItem(key)).toBeNull();
+
+  access.mockReturnValue({ entry: { user: { id: clinic }, clinic_creation: { allowed: true } } });
+  render(<ClinicSetupPage />);
+  expect(screen.getByLabelText("Nome da clínica")).toHaveValue("");
+  cleanup();
+  allow(true);
+  render(<ClinicSetupPage />);
+  expect(router.replace).toHaveBeenCalledWith("/app/clinics#lost");
+  expect(screen.queryByLabelText("Nome da clínica")).toBeNull();
+  cleanup();
+
+  clearAccountState();
+  render(<ClinicSetupPage />);
+  expect(screen.getByLabelText("Nome da clínica")).toHaveValue("");
+  expect(request).toHaveBeenCalledOnce();
+});
+
+it("falls back to a fixed review destination when the tab cannot retain an intent", () => {
+  const blocked = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => { throw new Error("blocked"); });
+  try {
+    const path = "/app/clinics/new";
+    expect(loginDestination(expiredDestination(path, "#confirmar-criacao"))).toBe("/app/clinics#lost");
+    expect(expiredDestination(path, "#other")).toBe(path);
+    expect(loginDestination("/app/clinics#lost/other")).toBe("/app");
+  } finally {
+    blocked.mockRestore();
+  }
 });

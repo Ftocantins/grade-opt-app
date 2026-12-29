@@ -75,6 +75,27 @@ export interface Draft {
 export const initialDraft: Draft = { step: 1, form: { ...emptyForm, operating_hours: [] }, targetDays: week, pendingKey: null, committedClinicId: null };
 const prefix = "gradeleve-onboarding-draft-v2:";
 
+// Expiration clears private form data. Keep only a tab-local reminder for the
+// original account until it checks its clinics or explicitly signs out.
+export const creationReviewKey = "gradeleve:creation-review";
+
+export function needsCreationReview(userId: string, draft: Draft) {
+  if (draft.pendingKey || draft.committedClinicId) return false;
+  try {
+    return sessionStorage.getItem(creationReviewKey) === userId;
+  } catch {
+    return false;
+  }
+}
+
+export function acknowledgeCreationReview(userId: string) {
+  try {
+    if (sessionStorage.getItem(creationReviewKey) === userId) sessionStorage.removeItem(creationReviewKey);
+  } catch {
+    // When storage is unavailable, the selector uses the lost-request fragment.
+  }
+}
+
 // Access rechecks unmount the form even when the user stays on the same page.
 let fallback: { userId: string; draft: Draft } | undefined;
 
@@ -123,6 +144,8 @@ export function loadDraft(userId: string) {
 
 export function saveDraft(userId: string, draft: Draft | null) {
   try {
+    if (draft?.pendingKey) sessionStorage.setItem(creationReviewKey, userId);
+    else acknowledgeCreationReview(userId);
     if (draft) sessionStorage.setItem(prefix + userId, JSON.stringify(
       draft.committedClinicId ? { committedClinicId: draft.committedClinicId } : draft
     ));

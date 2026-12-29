@@ -105,3 +105,52 @@ for (const scenario of ["outage", "revoked", "replay"] as const) {
     await expect.poll(() => page.evaluate(k => sessionStorage.getItem(k), draft)).toBeNull();
   });
 }
+
+test("reviews an uncertain Escala creation after reauthentication with spare capacity", async ({ page, local }) => {
+  local.run("escala");
+  const user = local.run("account");
+  await login(page, local.email, local.password);
+  await page.getByRole("link", { name: "Configurar nova clínica" }).click();
+  await page.getByLabel("Nome da clínica").fill("Clínica Primavera");
+  await page.getByLabel("E-mail de contato").fill("contato@example.org");
+  await page.getByRole("button", { name: "Continuar para funcionamento" }).click();
+  await page.getByRole("button", { name: /Manhã/ }).click();
+
+  const keys: string[] = [];
+  let clinicId = "";
+  await page.route(clinics, async route => {
+    keys.push(route.request().headers()["idempotency-key"]!);
+    if (keys.length > 1) return route.fulfill({ status: 401 });
+    const response = await route.fetch();
+    expect(response.status()).toBe(201);
+    clinicId = (await response.json()).clinic_id;
+    await route.abort("failed");
+  });
+  await page.getByRole("button", { name: "Concluir e abrir dashboard" }).click();
+  await page.getByRole("button", { name: "Tentar novamente" }).click();
+  await expect(page.getByText("Sua sessão expirou.")).toBeVisible();
+  expect(keys[0]).toBeTruthy();
+  expect(keys).toEqual([keys[0], keys[0], keys[0]]);
+  expect(await page.evaluate(id => sessionStorage.getItem("gradeleve-onboarding-draft-v2:" + id), user)).toBeNull();
+
+  // The expiry notice is server rendered before the login form becomes interactive.
+  await page.waitForLoadState("networkidle");
+  const refreshed = page.waitForResponse(r => r.url() === api && r.status() === 200, { timeout: 30000 });
+  await page.getByLabel("E-mail", { exact: true }).fill(local.email);
+  await page.getByLabel("Senha", { exact: true }).fill(local.password);
+  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  expect(await (await refreshed).json()).toMatchObject({
+    memberships: [{ clinic_id: clinicId }], clinic_creation: { allowed: true, remaining_clinics: 2 },
+  });
+  const review = page.getByRole("button", { name: "Já conferi minhas clínicas" });
+  await expect(review).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Clínica Primavera" })).toBeVisible();
+  await expect(page.getByText("Configurar nova clínica")).toHaveCount(0);
+  await page.goto("/app/clinics/new");
+  await expect(review).toBeVisible();
+  await review.click();
+  await page.getByRole("link", { name: "Configurar nova clínica" }).click();
+  await expect(page.getByLabel("Nome da clínica")).toHaveValue("");
+  expect(keys).toHaveLength(3);
+  local.run("created-hours"); // Fixture lookup requires exactly one receipt.
+});
