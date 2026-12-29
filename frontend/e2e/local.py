@@ -22,6 +22,12 @@ def fixture(action, status, db, auth, client):
     key = status["SERVICE_ROLE_KEY"]
     admin = {"apikey": key, "Authorization": "Bearer " + key}
 
+    def created_ids():
+        return [row[0] for row in db.execute("""
+            SELECT r.clinic_id FROM app.clinic_creation_receipts r
+            JOIN auth.users u ON r.actor_id=u.id WHERE u.email=%s
+        """, (email,))]
+
     if action == "purchase":
         seed_purchase(db, email, "Essencial")
     elif action == "denied":
@@ -48,10 +54,23 @@ def fixture(action, status, db, auth, client):
         result = db.execute("UPDATE app.clinic_memberships SET status='revoked' WHERE clinic_id=%s",
                             (clinics["gestor"],))
         assert result.rowcount == 1
+    elif action in ("demote-created", "revoke-created"):
+        role, status = ("gerente", "active") if action == "demote-created" else ("gestor", "revoked")
+        result = db.execute("""
+            UPDATE app.clinic_memberships SET role=%s, status=%s
+            WHERE clinic_id=ANY(%s) AND user_id=(SELECT id FROM auth.users WHERE email=%s)
+        """, (role, status, created_ids(), email))
+        assert result.rowcount == 1
     elif action == "cleanup":
-        ids = list(clinics.values())
-        db.execute("DELETE FROM app.clinic_memberships WHERE clinic_id=ANY(%s)", (ids,))
-        db.execute("DELETE FROM app.clinics WHERE id=ANY(%s)", (ids,))
+        with db.transaction():
+            created = created_ids()
+            ids = list(clinics.values()) + created
+            db.execute("DELETE FROM local_purchases.allocations WHERE clinic_id=ANY(%s)", (created,))
+            db.execute("DELETE FROM app.clinic_creation_receipts WHERE clinic_id=ANY(%s)", (created,))
+            db.execute("DELETE FROM app.audit_events WHERE clinic_id=ANY(%s)", (created,))
+            db.execute("DELETE FROM app.clinic_hours WHERE clinic_id=ANY(%s)", (created,))
+            db.execute("DELETE FROM app.clinic_memberships WHERE clinic_id=ANY(%s)", (ids,))
+            db.execute("DELETE FROM app.clinics WHERE id=ANY(%s)", (ids,))
         for (subject,) in db.execute("SELECT id FROM auth.users WHERE email IN (%s,%s)", (email, denied)):
             client.delete(f"{auth}/admin/users/{subject}", headers=admin).raise_for_status()
         db.execute("DELETE FROM local_purchases.subscriptions WHERE email=%s", (email,))

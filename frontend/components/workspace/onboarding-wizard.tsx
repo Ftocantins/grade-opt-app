@@ -47,8 +47,8 @@ function RetryButton({ until, retry }: { until: number; retry: () => void }) {
   </Button>;
 }
 
-export function OnboardingWizard({ userId, allowed = true, onBusy }: {
-  userId: string; allowed?: boolean; onBusy?: (busy: boolean) => void;
+export function OnboardingWizard({ userId, allowed = true, onBusy, onCommitted }: {
+  userId: string; allowed?: boolean; onBusy?: (busy: boolean) => void; onCommitted?: () => void;
 }) {
   const [{ draft, temporary }, setState] = useState(() => loadDraft(userId));
   const [errors, setErrors] = useState<Errors>({});
@@ -113,6 +113,7 @@ export function OnboardingWizard({ userId, allowed = true, onBusy }: {
     history.replaceState(history.state, "", location.pathname);
     if (result.state === "created") {
       update({ ...initialDraft, committedClinicId: result.clinicId });
+      onCommitted?.();
     } else if (result.state === "review") {
       saveDraft(userId, null);
       setReview(result.reason);

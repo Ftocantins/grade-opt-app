@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { getMe, type EntryResult, type Membership, type WorkspaceEntry } from "@/lib/api/me";
 import { LogoutButton } from "./session-boundary";
 
-const Access = createContext<{ entry: WorkspaceEntry; membership: Membership | null } | null>(null);
+const Access = createContext<{ entry: WorkspaceEntry; membership: Membership | null; refreshAfterCreation: () => void } | null>(null);
 
 export function useWorkspaceAccess() {
   const access = useContext(Access);
@@ -25,7 +25,7 @@ function clearRevokedSelection(entry: WorkspaceEntry) {
   }
 }
 
-function Retry({ seconds, retry }: { seconds: number; retry: () => void }) {
+function Retry({ seconds, retry, created }: { seconds: number; retry: () => void; created: boolean }) {
   const [remaining, setRemaining] = useState(seconds);
   useEffect(() => {
     if (!remaining) return;
@@ -34,9 +34,9 @@ function Retry({ seconds, retry }: { seconds: number; retry: () => void }) {
   }, [remaining]);
   return (
     <>
-      <p role="alert">Não foi possível verificar seu acesso.</p>
+      <p role="alert">{created ? "Clínica criada." : "Não foi possível verificar seu acesso."}</p>
       <Button disabled={remaining > 0} onClick={retry}>
-        {remaining ? `Tente novamente em ${remaining} s.` : "Tentar novamente"}
+        {remaining ? `Tente novamente em ${remaining} s.` : created ? "Tentar abrir novamente" : "Tentar novamente"}
       </Button>
     </>
   );
@@ -45,6 +45,7 @@ function Retry({ seconds, retry }: { seconds: number; retry: () => void }) {
 function AccessCheck({ clinicId, children }: { clinicId: string | null; children: ReactNode }) {
   const selector = usePathname() === "/app/clinics";
   const [result, setResult] = useState<EntryResult | null>(null);
+  const [creator, setCreator] = useState<string>();
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
@@ -113,8 +114,14 @@ function AccessCheck({ clinicId, children }: { clinicId: string | null; children
 
   const entry = result?.state === "verified" ? result.entry : null;
   const membership = entry?.memberships.find(m => m.clinic_id === clinicId) ?? null;
-  if (entry && (!clinicId || membership)) {
-    return <Access.Provider key={entry.user.id} value={{ entry, membership }}>{children}</Access.Provider>;
+  if (entry && (!creator || creator === entry.user.id) && (!clinicId || membership)) {
+    const refreshAfterCreation = () => {
+      // Unmount the submitted wizard before resolving the new membership.
+      setCreator(entry.user.id);
+      setResult(null);
+      setAttempt(n => n + 1);
+    };
+    return <Access.Provider key={entry.user.id} value={{ entry, membership, refreshAfterCreation }}>{children}</Access.Provider>;
   }
 
   const checking = !result || result.state === "unauthenticated";
@@ -133,13 +140,16 @@ function AccessCheck({ clinicId, children }: { clinicId: string | null; children
         </>
       )
         : result.state === "unavailable" || result.state === "limited" ? (
-          <Retry seconds={result.state === "limited" ? result.seconds : 0} retry={() => setAttempt(n => n + 1)} />
+          <Retry created={!!creator} seconds={result.state === "limited" ? result.seconds : 0} retry={() => setAttempt(n => n + 1)} />
         ) : (
           <>
             <h1 role="alert" className="type-heading-sm">Clínica indisponível para esta conta.</h1>
             <Link href="/app/clinics" className="text-primary underline">Voltar ao seletor de clínicas</Link>
           </>
         )}
+      {creator && (result?.state === "unavailable" || result?.state === "limited") && (
+        <Link href="/app/clinics" className="text-primary underline">Voltar ao seletor de clínicas</Link>
+      )}
       {!checking && <LogoutButton />}
     </main>
   );

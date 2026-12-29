@@ -99,8 +99,9 @@ it("times out at 15 seconds, ignores late success and replays after reload witho
     body: request.mock.calls[0]![1].body, headers: request.mock.calls[0]![1].headers,
   });
   retry.unmount();
+  access.mockReturnValue({ entry: { user: { id: user }, memberships: [{ clinic_id: clinic, role: "gerente" }] } });
   render(<ClinicSetupPage />);
-  expect(screen.getByText("Clínica criada.")).toBeVisible();
+  expect(router.replace).toHaveBeenCalledWith("/app/" + clinic + "/schedule");
   expect(request).toHaveBeenCalledTimes(2);
 });
 
@@ -223,4 +224,21 @@ it("shows only a safe support identifier on server failure", async () => {
   expect(screen.getByText(/Código de suporte/)).toHaveTextContent(clinic);
   expect(screen.queryByText(/untrusted/)).toBeNull();
   expect(screen.getByText("Tentar novamente")).toBeEnabled();
+});
+
+it("offers a fresh membership check when an authorized router transition stalls", () => {
+  vi.useFakeTimers();
+  const refreshAfterCreation = vi.fn();
+  saveDraft(user, { ...initialDraft, committedClinicId: clinic });
+  access.mockReturnValue({
+    entry: { user: { id: user }, memberships: [{ clinic_id: clinic, role: "gestor" }] },
+    refreshAfterCreation,
+  });
+  render(<ClinicSetupPage />);
+  expect(router.replace).toHaveBeenCalledWith("/app/" + clinic + "/dashboard");
+  act(() => vi.advanceTimersByTime(15000));
+  fireEvent.click(screen.getByText("Tentar abrir novamente"));
+  expect(refreshAfterCreation).toHaveBeenCalledOnce();
+  expect(loadDraft(user).draft.committedClinicId).toBe(clinic);
+  expect(request).not.toHaveBeenCalled();
 });

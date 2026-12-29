@@ -1,15 +1,18 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { WorkspaceAccess, useWorkspaceAccess } from "@/lib/auth/workspace-access";
+import ClinicSetupPage from "@/app/(workspace)/app/clinics/new/page";
+import DashboardPage from "@/app/(workspace)/app/[clinicId]/dashboard/page";
+import { initialDraft, saveDraft } from "@/lib/workspace/onboarding";
 import { AppShell } from "@/components/workspace/app-shell";
 import { getMe } from "@/lib/api/me";
 
-const { auth, path } = vi.hoisted(() => ({
+const { auth, path, router } = vi.hoisted(() => ({
   auth: { getSession: vi.fn(), refreshSession: vi.fn(), signOut: vi.fn() },
-  path: vi.fn(),
+  path: vi.fn(), router: { replace: vi.fn() },
 }));
 vi.mock("@/lib/auth/browser", () => ({ browserClient: () => ({ auth }) }));
-vi.mock("next/navigation", () => ({ usePathname: path, useRouter: () => ({ replace: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ usePathname: path, useRouter: () => router }));
 
 const api = "https://api.example.org";
 const user = "11111111-1111-4111-8111-111111111111";
@@ -233,4 +236,58 @@ it.each(["", clinic])("clears stale selector preference %s only after verificati
   pending.resolve(Response.json(entry(user, [other])));
   await screen.findByText(user + "/account");
   expect(sessionStorage.getItem(pref)).toBeNull();
+});
+
+it("recovers a committed clinic by GET alone and clears the marker on authorized arrival", async () => {
+  path.mockReturnValue("/app/clinics/new");
+  const key = "gradeleve-onboarding-draft-v2:" + user;
+  saveDraft(user, {
+    ...initialDraft, step: 2, form: {
+      ...initialDraft.form, name: "Alfa", contact_email: "ana@example.org",
+      operating_hours: [{ weekday: 1, start: "08:00", end: "12:00" }],
+    },
+  });
+  const verified = entry();
+  verified.memberships[0]!.role = "gestor";
+  verified.clinic_creation = { allowed: false, remaining_clinics: 0 };
+  request.mockResolvedValueOnce(Response.json(entry(user, [])))
+    .mockResolvedValueOnce(Response.json({ clinic_id: clinic, creator_user_id: user }, { status: 201 }))
+    .mockResolvedValueOnce(new Response(null, { status: 503 }))
+    .mockResolvedValueOnce(Response.json(verified))
+    .mockResolvedValueOnce(Response.json(verified));
+  const page = render(<WorkspaceAccess><ClinicSetupPage /></WorkspaceAccess>);
+  fireEvent.click(await screen.findByText("Concluir e abrir dashboard"));
+  const retry = await screen.findByText("Tentar abrir novamente");
+  expect(screen.getByRole("alert")).toHaveTextContent("Clínica criada.");
+  expect(sessionStorage.getItem(pref)).toBeNull();
+  expect(router.replace).not.toHaveBeenCalled();
+  fireEvent.click(retry);
+  const target = "/app/" + clinic + "/dashboard";
+  await waitFor(() => expect(router.replace).toHaveBeenCalledWith(target));
+  expect(sessionStorage.getItem(pref)).toBe(clinic);
+  expect(JSON.parse(sessionStorage.getItem(key)!)).toEqual({ committedClinicId: clinic });
+  path.mockReturnValue(target);
+  page.rerender(<WorkspaceAccess><AppShell><DashboardPage /></AppShell></WorkspaceAccess>);
+  expect(await screen.findByText("Sua clínica foi criada. Ainda não há atendimentos.")).toBeVisible();
+  expect(screen.getByText("Alfa")).toBeVisible();
+  expect(screen.getByRole("link", { name: "Agenda" })).toHaveAttribute("href", "/app/" + clinic + "/schedule");
+  expect(screen.queryByText(/Pendências|Horas vagas|Profissional 1/)).toBeNull();
+  expect(sessionStorage.getItem(key)).toBeNull();
+  expect(request.mock.calls.map(([url, init]) => [url, init.method])).toEqual([
+    [api + "/me", "GET"], [api + "/clinics", "POST"], [api + "/me", "GET"],
+    [api + "/me", "GET"], [api + "/me", "GET"],
+  ]);
+});
+
+it("denies a revoked committed result without selecting another membership", async () => {
+  path.mockReturnValue("/app/clinics/new");
+  saveDraft(user, { ...initialDraft, committedClinicId: clinic });
+  sessionStorage.setItem(pref, other);
+  request.mockResolvedValueOnce(Response.json(entry(user, [other])));
+  render(<WorkspaceAccess><ClinicSetupPage /></WorkspaceAccess>);
+  expect(await screen.findByRole("alert")).toHaveTextContent("Clínica indisponível para esta conta.");
+  expect(screen.queryByText("Alfa")).toBeNull();
+  expect(sessionStorage.getItem(pref)).toBe(other);
+  expect(router.replace).not.toHaveBeenCalled();
+  expect(request).toHaveBeenCalledOnce();
 });

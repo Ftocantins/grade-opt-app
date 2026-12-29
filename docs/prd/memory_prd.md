@@ -200,7 +200,13 @@ Passed `pnpm --dir frontend lint`, `pnpm --dir frontend exec eslint e2e/operatin
 
 Passed `pnpm --dir frontend lint`, `pnpm --dir frontend typecheck` and `pnpm --dir frontend test` (125 passed including 15 submission cases, one opt-in email test skipped). Frontend tests simulated HTTP responses. `GRADELEVE_TEST_LOCAL_DB=1 .venv/bin/python -m pytest backend/tests -k clinics -q --tb=short` passed 79 on unlinked gradeleve-local, with empty fixture tables, test roles and mailbox verified before and after. No browser suite or migration in this row. Excluded unrelated docs/README.md changes.
 
-Next prompt — “Resume Stage 3 on PRD-01_02 for 02-F3b only. Implement committed clinic navigation, GET-only recovery, current-role routing and the empty dashboard. Run the planned frontend and isolated browser checks, commit only passing changes and stop.”
+### Stage 3 handoff · 2026-12-29 · 02-F3b
+
+02-F3b passed on PRD-01_02. Creation and replay refresh GET /me through the protected workspace guard. Only current membership selects the clinic and role home. Outages and stalled transitions offer GET-only recovery. The selector can reopen a committed clinic without spare capacity. Authorized arrival consumes the matching marker, and definitive revocation shows a generic denial. The dashboard uses the verified shell name and an empty state. The old synthetic dashboard moved unchanged to frontend/tests/prototype-dashboard.tsx.
+
+Passed `pnpm --dir frontend lint`, `pnpm --dir frontend exec eslint e2e/fixtures.ts e2e/clinic-navigation.spec.ts`, `pnpm --dir frontend typecheck` and `pnpm --dir frontend test` (128 passed, one opt-in email test skipped). Initial browser run exposed ambiguous alert assertions and two navigation timeouts. Scoped the denial assertion and guarded route replacement with a 15-second stalled transition recovery. Final `pnpm --dir frontend exec playwright test` passed all 18 on desktop and Pixel 7 emulation, including real local creation with simulated GET failure, revocation and lost response followed by replay as Gerente. Restored closed signup and verified empty fixtures, roles and mailbox on unlinked gradeleve-local. No migrations or build for this row. Unrelated docs/README.md edits remain unstaged.
+
+Next prompt — “Resume Stage 3 on PRD-01_02 for 02-V only. Run the planned isolated verification suites and map all 16 PRD-02 and 12 PRD-01 acceptance checks to evidence. Commit only passing task changes and stop.”
 
 ## Historical checkpoint · Before Stage 1
 

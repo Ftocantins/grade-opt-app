@@ -12,7 +12,7 @@ import {
   CLINICA_HORIZONTE,
   CLINICA_NOVA,
 } from "@/lib/workspace/synthetic-fixtures";
-import { DashboardView } from "@/components/workspace/dashboard-view";
+import { DashboardView } from "./prototype-dashboard";
 import { ScheduleGrid } from "@/components/workspace/schedule/schedule-grid";
 import { ScheduleSidePanel } from "@/components/workspace/schedule/schedule-side-panel";
 import { OnboardingWizard } from "@/components/workspace/onboarding-wizard";

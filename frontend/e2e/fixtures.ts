@@ -5,9 +5,10 @@ import { test as base, expect, type Page } from "@playwright/test";
 
 export { expect };
 export const api = "http://127.0.0.1:8000/me";
+export const clinics = "http://127.0.0.1:8000/clinics";
 export const auth = "http://127.0.0.1:55321/auth/v1";
 const site = "http://127.0.0.1:3000";
-type Action = "purchase" | "account" | "denied" | "gerente" | "gestor" | "revoke" | "cleanup";
+type Action = "purchase" | "account" | "denied" | "gerente" | "gestor" | "revoke" | "demote-created" | "revoke-created" | "cleanup";
 
 function scenario() {
   const id = randomUUID().replaceAll("-", "");
@@ -30,7 +31,7 @@ export const test = base.extend<{ local: ReturnType<typeof scenario> }>({
     const local = scenario();
     await context.route("**/*", route => {
       const url = route.request().url();
-      return [site, auth, api].some(prefix => url === prefix || url.startsWith(prefix + "/"))
+      return [site, auth, api, clinics].some(prefix => url === prefix || url.startsWith(prefix + "/"))
         ? route.continue() : route.abort();
     });
     try {

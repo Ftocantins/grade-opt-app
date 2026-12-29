@@ -7,6 +7,7 @@ import { ArrowLeftRight, Building2, CalendarDays, LayoutDashboard, Plus } from "
 import { GradeLeveLogo } from "@/components/brand/gradeleve-logo";
 import { LogoutButton } from "@/lib/auth/session-boundary";
 import { useWorkspaceAccess } from "@/lib/auth/workspace-access";
+import { loadDraft, saveDraft } from "@/lib/workspace/onboarding";
 import { destination, permitted, rememberClinic, sections } from "@/lib/workspace/routing";
 
 export function WorkspaceHeader() {
@@ -91,7 +92,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!membership) return;
     if (!section) router.replace(destination(membership));
-    else if (allowed) rememberClinic(entry.user.id, membership);
+    else if (allowed) {
+      rememberClinic(entry.user.id, membership);
+      if (loadDraft(entry.user.id).draft.committedClinicId === membership.clinic_id) {
+        saveDraft(entry.user.id, null);
+      }
+    }
   }, [allowed, entry.user.id, membership, router, section]);
 
   if (membership && !section) {

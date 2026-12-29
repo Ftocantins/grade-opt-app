@@ -6,10 +6,12 @@ import { ArrowRight, Building2, CalendarDays, Plus } from "lucide-react";
 import { WorkspaceHeader } from "@/components/workspace/app-shell";
 import { ButtonLink } from "@/components/ui/button";
 import { useWorkspaceAccess } from "@/lib/auth/workspace-access";
+import { loadDraft } from "@/lib/workspace/onboarding";
 import { destination } from "@/lib/workspace/routing";
 
 export default function ClinicsSelectorPage() {
   const { entry } = useWorkspaceAccess();
+  const committed = loadDraft(entry.user.id).draft.committedClinicId;
   const reason = window.location.hash.slice(1);
   const notice = Object.hasOwn(notices, reason) ? notices[reason as keyof typeof notices] : null;
   const [reviewed, setReviewed] = useState(false);
@@ -52,7 +54,9 @@ export default function ClinicsSelectorPage() {
           </ul>
         )}
         <div className="mt-8 border-t border-rule pt-6">
-          {entry.clinic_creation.allowed && review && !reviewed ? (
+          {committed ? (
+            <ButtonLink href="/app/clinics/new">Reabrir clínica</ButtonLink>
+          ) : entry.clinic_creation.allowed && review && !reviewed ? (
             <button type="button" className="min-h-11 text-primary underline" onClick={() => setReviewed(true)}>
               Já conferi minhas clínicas
             </button>
