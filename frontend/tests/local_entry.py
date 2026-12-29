@@ -6,13 +6,12 @@ from uuid import uuid4
 
 import httpx2
 
-from backend.tests.local_purchases import local_stack, seed_purchase
+from backend.tests.local_purchases import clear_test_mail, local_stack, seed_purchase
 
 
 def main():
     status, db = local_stack("test")
     auth = status["API_URL"] + "/auth/v1"
-    mailbox = "http://127.0.0.1:55324/api/v1/messages"
     email, denied = (f"{uuid4().hex}@example.org" for _ in range(2))
     key = status["SERVICE_ROLE_KEY"]
     headers = {"apikey": key, "Authorization": "Bearer " + key}
@@ -38,10 +37,7 @@ def main():
             for (subject,) in db.execute("SELECT id FROM auth.users WHERE email IN (%s,%s)", (email, denied)):
                 client.delete(f"{auth}/admin/users/{subject}", headers=headers).raise_for_status()
             db.execute("DELETE FROM local_purchases.subscriptions WHERE id=%s", (purchase,))
-            ids = [m["ID"] for m in client.get(mailbox).json()["messages"]
-                   if m["To"][0]["Address"] in (email, denied)]
-            if ids:
-                client.request("DELETE", mailbox, json={"IDs": ids}).raise_for_status()
+            clear_test_mail(email, denied)
 
 
 if __name__ == "__main__":

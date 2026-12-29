@@ -1,6 +1,6 @@
 # GradeLeve · PRD project memory
 
-Checkpoint 2026-12-28 · Dev scheduling · Product owner Fernando Tocantins
+Checkpoint 2026-12-29 · Dev scheduling · Product owner Fernando Tocantins
 
 ## Stage 2 plan
 
@@ -117,7 +117,34 @@ Evidence — `pnpm --dir frontend lint`, `pnpm --dir frontend typecheck`, `pnpm 
 
 Evidence — `pnpm --dir frontend lint`, `pnpm --dir frontend typecheck`, `pnpm --dir frontend test` (94 passed, opt-in signup skipped), the 01-F3a production build command and `node --test frontend/tests/workspace-build.mjs` (2 passed) verified routing, static access checks and bundle isolation. `GRADELEVE_TEST_LOCAL_DB=1 .venv/bin/python -m pytest backend/tests/test_me.py -q --tb=short` passed both cases. Temporary headless Chrome checks against loopback Next.js, restricted FastAPI and local Supabase covered zero, one and multiple memberships, separate tabs, explicit selector, role homes, forged links, switching, mobile layout and keyboard skip navigation. Headless tabs initially stayed focused. Controlling Chrome focus emulation produced a focus event, a fresh /me read and denial with preference cleanup after revocation. Verified closed signup and an empty local database afterward.
 
-Next prompt — “Resume Stage 3 on PRD-01_02 for 01-V only. Establish Playwright coverage and verify the 12 PRD-01 acceptance checks using the planned isolated suites. Commit only passing task changes and stop.”
+### Stage 3 handoff · 2026-12-29 · 01-V
+
+All 12 local [PRD-01 §6](PRD-01.md#6-acceptance-and-implementation) checks passed on PRD-01_02. Playwright uses installed Chrome with Desktop Chrome and Pixel 7 emulation, one worker and no retries. The suite starts its own loopback FastAPI and Next.js servers on ports 8000 and 3000. Keep those ports free. Run browser and production builds sequentially because they share `frontend/.next`. Tests share restricted login provisioning and per-address mail cleanup. No application or migration changes. 01-W is inapplicable. Inspection of `backend/app/` and `requirements.txt` found no worker or queue dependency for entry.
+
+| §6 | Passing local evidence |
+|---|---|
+| 1 | `frontend/e2e/entry.spec.ts` blocked login and workspace access before confirmation, accepted a deliberate Mailpit confirmation and rejected replay. |
+| 2 | The recovery form returned the same feedback for known and unknown addresses. |
+| 3 | The Mailpit reset invalidated the old password and allowed the new one. |
+| 4 | The empty selector exposed setup only for an eligible purchaser. |
+| 5 | `frontend/e2e/workspace.spec.ts` verified Gestor Dashboard, Gerente Agenda, section switching and removal of the previous clinic. |
+| 6 | Forged IDs, query roles and prototype storage gave no access. `frontend/tests/workspace-build.mjs` checked production fixture isolation. |
+| 7 | Playwright simulated a 401 and failed refresh, counted one attempt before login and verified manual retry after a simulated 503. `frontend/tests/session.test.tsx` also covered persistent rejection. |
+| 8 | `backend/tests/test_me.py`, `test_local_pool.py` and `supabase/tests/database/workspace_access.test.sql` verified isolation on connection reuse, missing context and permission filtering. |
+| 9 | Two real tabs cleared selections and drafts after local logout. Browser Back to the protected selector returned to login. |
+| 10 | `backend/tests/test_eligibility.py` verified direct signup denial, production fixture rejection and immutable binding after email changes. UI signup with a mismatched address returned 403 and left no account. Production signup rendered no form. |
+| 11 | One clinic opened automatically. Explicit selection remained accessible. A fresh tab with two clinics required selection. Chrome focus emulation triggered a fresh read and cleared a revoked selection. |
+| 12 | `test_me.py` injected an eligibility query failure and verified 503 then recovery. Playwright verified retry without an empty selector or logout. |
+
+Verification from the repository root with the isolated Python 3.11 environment and unlinked `gradeleve-local` project
+
+- Checked `supabase status -o json` without recording keys, the empty disposable database and mailbox, then ran `supabase db reset --local` with unchanged migrations 20261228131900 and 20261228132300. `supabase db lint --local --schema app,local_purchases --fail-on error` was clean. `supabase test db --local` passed 54 checks. `.venv/bin/python -m pip check` passed.
+- Used the 01-B1c local stop/start procedure with signup gated. `SUPABASE_AUTH_ENABLE_SIGNUP=true GRADELEVE_TEST_LOCAL_DB=1 .venv/bin/python -m pytest backend/tests -q --tb=short` passed 51. `.venv/bin/python -m frontend.tests.local_entry` passed the opt-in SDK test. `pnpm --dir frontend exec playwright test` passed 10. Fixed one leftover backend confirmation email and verified clean reruns. Restored closed signup and ran `GRADELEVE_TEST_LOCAL_DB=1 .venv/bin/python -m pytest backend/tests -q --tb=short` (51 passed). Verified empty fixture tables, no test logins and an empty mailbox.
+- `pnpm --dir frontend lint`, `pnpm --dir frontend exec eslint e2e playwright.config.ts`, `pnpm --dir frontend typecheck`, `pnpm --dir frontend test` (94 passed, opt-in run separately), the 01-F3a production build command and `node --test frontend/tests/workspace-build.mjs` (3 passed) succeeded.
+
+Stage 5 follow-up — WIREFLOW still describes disabled forms, a prototype bypass, synthetic clinic cards and role controls. Record verified entry, confirmation and recovery, the minimal selector and empty shells. Setup remains a PRD-02 handoff. Hosted Auth settings, redirects, SMTP, templates and real purchase verification remain unverified. Keep production signup closed.
+
+Next prompt — “Resume Stage 3 on PRD-01_02 for 02-D1 only. Implement the planned hours, receipt and audit tables, exclusion constraints and RLS. Run the isolated SQL suite, commit only passing task changes and stop.”
 
 ## Historical checkpoint · Before Stage 1
 

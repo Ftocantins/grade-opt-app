@@ -9,7 +9,7 @@ from pydantic import ValidationError
 from backend.app.core.config import Settings
 from backend.app.core.database import user_transaction
 from backend.app.eligibility.purchases import remaining_clinics
-from backend.tests.local_purchases import local_stack, seed_purchase
+from backend.tests.local_purchases import clear_test_mail, local_stack, seed_purchase
 
 ISSUER = "http://127.0.0.1:55321/auth/v1"
 LOCAL = dict(database_url="postgresql://api:test@127.0.0.1:55322/postgres",
@@ -108,3 +108,4 @@ def test_direct_signup_and_binding(local_app):
             for (user_id,) in ids:
                 client.delete(f"{ISSUER}/admin/users/{user_id}", headers=admin).raise_for_status()
             conn.execute("delete from local_purchases.subscriptions where id in (%s, %s)", (purchase, inactive))
+            clear_test_mail(email, other, missing, changed_email)

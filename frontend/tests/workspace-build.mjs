@@ -7,6 +7,12 @@ import { fileURLToPath } from "node:url";
 
 const build = fileURLToPath(new URL("../.next/", import.meta.url));
 
+test("production registration stays closed without a purchase verifier", () => {
+  const html = readFileSync(join(build, "server/app/sign-up.html"), "utf8");
+  assert.ok(html.includes("O cadastro de novas contas está temporariamente indisponível."));
+  assert.doesNotMatch(html, /<form\b|<input\b/);
+});
+
 test("production bundles exclude the synthetic workspace and permission simulators", () => {
   assert.ok(readFileSync(join(build, "BUILD_ID"), "utf8").trim());
   const forbidden = [
