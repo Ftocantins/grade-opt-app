@@ -59,6 +59,9 @@ def user_transaction(
     with pool.connection() as conn, conn.transaction():
         if read_only:
             conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+        else:
+            # Creation must see the winner's commit after each advisory lock wait.
+            conn.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")
         conn.execute("SET LOCAL ROLE gradeleve_api")
         conn.execute("SELECT set_config('app.user_id', %s, true)", (str(subject),))
         yield conn

@@ -170,7 +170,13 @@ Verified the empty, unlinked gradeleve-local stack and 107 baseline tests. `supa
 
 Evidence — `.venv/bin/python -m pip check` passed. `.venv/bin/python -m pytest backend/tests/test_clinics_schema.py -q --tb=short` passed 56 tests including the golden request, all 91 cells, type boundaries, original indexes, UUIDv4 header and safe 422 fields. With verified unlinked gradeleve-local, `GRADELEVE_TEST_LOCAL_DB=1 .venv/bin/python -m pytest backend/tests -q --tb=short -k clinics` passed 67 and the same command without `-k clinics` passed 118. Verified empty tables, mailbox and test login cleanup.
 
-Next prompt — “Resume Stage 3 on PRD-01_02 for 02-B2 only. Implement authenticated POST /clinics with commit before response, replay and safe error mapping. Run the planned isolated backend checks, commit only passing changes and stop.”
+### Stage 3 handoff · 2026-12-29 · 02-B2
+
+02-B2 passed on PRD-01_02. Authenticated POST /clinics uses the normalized seven-field request, UUIDv4 Idempotency-Key and server request ID. The restricted READ COMMITTED transaction calls app.create_clinic and exits before returning 201 for creation or 200 for authorized replay. Both responses contain only clinic_id and creator_user_id. Only approved database error pairs reach the public contract. Creation remains disabled outside explicitly enabled isolated local purchases. No frontend changes or migrations.
+
+Evidence — `.venv/bin/python -m pip check` passed. On verified unlinked gradeleve-local, `GRADELEVE_TEST_LOCAL_DB=1 .venv/bin/python -m pytest backend/tests -q --tb=short -k clinics` passed 79 checks and the same command without `-k clinics` passed 130. `supabase test db --local` passed 116. Verified empty tables, mailbox and temporary login cleanup. The 12 tests in `backend/tests/test_clinics_api.py` covered all four tiers, absent custom terms, concurrent creation, cross-account keys, independent roles, revocation, validation and safe failures. A separate connection saw the committed receipt, audit and allocation before the test dropped the HTTP response. Equivalent retry returned the original IDs. Provider 429/503 and a pre-commit outage were simulated. Hosted eligibility remains pending PRD-14.
+
+Next prompt — “Resume Stage 3 on PRD-01_02 for 02-F1 only. Complete the clinic selector cards and dropdown, role routing, allowance-based creation link and stale preference handling. Run the planned frontend checks, commit only passing changes and stop.”
 
 ## Historical checkpoint · Before Stage 1
 

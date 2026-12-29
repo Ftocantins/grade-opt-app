@@ -21,7 +21,10 @@ CODES = {
 }
 
 
-def error_response(request: Request, status: int, *, retry_after=None, fields=None):
+def error_response(request: Request, status: int, *, retry_after=None, fields=None, detail=None):
+    code = CODES.get(status, "internal_error" if status >= 500 else "bad_request")
+    if status == 403 and detail in ("subscription_required", "clinic_limit_reached"):
+        code = detail
     headers = {"Cache-Control": "private, no-store"}
     if status == 401:
         headers["WWW-Authenticate"] = "Bearer"
@@ -31,7 +34,7 @@ def error_response(request: Request, status: int, *, retry_after=None, fields=No
         headers["Retry-After"] = seconds if valid and int(seconds) > 0 else "60"
     return JSONResponse(
         {"error": {
-            "code": CODES.get(status, "internal_error" if status >= 500 else "bad_request"),
+            "code": code,
             "fields": fields or [],
             "request_id": str(request.state.request_id),
         }},
@@ -69,7 +72,7 @@ def _field_path(location) -> str:
 def install_errors(app: FastAPI) -> None:
     @app.exception_handler(HTTPException)
     async def http_error(request: Request, exc: HTTPException):
-        return error_response(request, exc.status_code,
+        return error_response(request, exc.status_code, detail=exc.detail,
                               retry_after=(exc.headers or {}).get("Retry-After"))
 
     @app.exception_handler(RequestValidationError)

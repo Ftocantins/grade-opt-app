@@ -4,6 +4,7 @@ import httpx2
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 
+from .api.clinics import router as clinics_router
 from .api.me import router as me_router
 from .auth.identity import Verifier
 from .core.config import Settings
@@ -28,6 +29,7 @@ def create_app() -> FastAPI:
 
     app = FastAPI(title="GradeLeve", lifespan=lifespan)
     app.include_router(me_router)
+    app.include_router(clinics_router)
 
     @app.middleware("http")
     async def restrict_origin(request: Request, call_next) -> Response:
