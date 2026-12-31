@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import type { Interval } from "../lib/workspace/operating-hours";
 import { api, clinics, expect, login, test } from "./fixtures";
 
@@ -106,19 +107,21 @@ for (const scenario of ["outage", "revoked", "replay"] as const) {
   });
 }
 
+async function blockTabWrites(page: Page) {
+  await page.addInitScript(() => {
+    const write = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (this === sessionStorage && key.startsWith("gradeleve")) {
+        throw new DOMException("Storage full", "QuotaExceededError");
+      }
+      write.call(this, key, value);
+    };
+  });
+}
+
 for (const storage of ["writable", "blocked"] as const) {
   test(`reviews an uncertain Escala creation after reauthentication with ${storage} storage`, async ({ page, local }) => {
-    if (storage === "blocked") {
-      await page.addInitScript(() => {
-        const write = Storage.prototype.setItem;
-        Storage.prototype.setItem = function (key, value) {
-          if (this === sessionStorage && key.startsWith("gradeleve")) {
-            throw new DOMException("Storage full", "QuotaExceededError");
-          }
-          write.call(this, key, value);
-        };
-      });
-    }
+    if (storage === "blocked") await blockTabWrites(page);
     local.run("escala");
     const user = local.run("account");
     await login(page, local.email, local.password);
@@ -174,10 +177,7 @@ for (const storage of ["writable", "blocked"] as const) {
   });
 }
 
-test("requires conflict review through the clinic menu and direct setup links", async ({ page, local }) => {
-  local.run("escala");
-  local.run("account");
-  await login(page, local.email, local.password);
+async function submitConflict(page: Page) {
   const create = page.getByRole("link", { name: "Configurar nova clínica" });
   await create.click();
   await page.getByLabel("Nome da clínica").fill("Clínica Alterada");
@@ -202,6 +202,40 @@ test("requires conflict review through the clinic menu and direct setup links", 
   const notice = page.getByText("Esta solicitação já foi usada com outros dados.");
   await expect(review).toBeVisible();
   await expect(notice).toBeVisible();
+  return { review, notice, create, countPosts: () => posts };
+}
+
+test("requires conflict review after reload when tab storage rejects writes", async ({ page, local }) => {
+  await blockTabWrites(page);
+  local.run("escala");
+  local.run("account");
+  await login(page, local.email, local.password);
+  const { review, notice, create, countPosts } = await submitConflict(page);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Clínica Original" })).toBeVisible();
+  await expect(create).toHaveCount(0, { timeout: 1000 });
+  await expect(review).toBeVisible();
+  await expect(notice).toBeVisible();
+  await page.getByRole("link", { name: "Clínica Original Gestor" }).click();
+  await page.getByText("Opções da clínica").click();
+  await create.click();
+  await expect(review).toBeVisible();
+  await expect(notice).toBeVisible();
+  await review.click();
+  await expect(create).toBeVisible();
+  await expect(review).toHaveCount(0);
+  await expect(notice).toHaveCount(0);
+  await create.click();
+  await expect(page.getByLabel("Nome da clínica")).toHaveValue("");
+  expect(countPosts()).toBe(1);
+  local.run("created-hours");
+});
+
+test("requires conflict review through the clinic menu and direct setup links", async ({ page, local }) => {
+  local.run("escala");
+  local.run("account");
+  await login(page, local.email, local.password);
+  const { review, notice, create, countPosts } = await submitConflict(page);
   await page.getByRole("link", { name: "Clínica Original Gestor" }).click();
   await page.getByText("Opções da clínica").click();
   await create.click();
@@ -216,6 +250,6 @@ test("requires conflict review through the clinic menu and direct setup links", 
   await review.click();
   await create.click();
   await expect(page.getByLabel("Nome da clínica")).toHaveValue("");
-  expect(posts).toBe(1);
+  expect(countPosts()).toBe(1);
   local.run("created-hours"); // Exactly one creation receipt.
 });

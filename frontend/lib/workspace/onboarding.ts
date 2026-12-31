@@ -101,6 +101,30 @@ export function checkLostCreation(userId: string, returnedFromExpiry: boolean) {
   lostReview = { userId, acknowledged: false };
 }
 
+// Next preserves custom state on reload. Only restore the initial entry,
+// never an older selector reached via Back after acknowledgment or logout.
+let initialEntry = true;
+
+function setHistoryConflict(userId?: string) {
+  try {
+    if (history.state?.[creationReviewKey] === userId) return;
+    const state = { ...history.state };
+    if (userId) state[creationReviewKey] = userId;
+    else delete state[creationReviewKey];
+    history.replaceState(state, "");
+  } catch {
+    // Keep the in-memory guard if history writes are also unavailable.
+  }
+}
+
+export function syncConflictReview(userId: string, selector: boolean) {
+  if (initialEntry && selector && history.state?.[creationReviewKey] === userId) {
+    temporaryConflict = userId;
+  }
+  initialEntry = false;
+  setHistoryConflict(selector && temporaryConflict === userId ? userId : undefined);
+}
+
 export function recordCreationConflict(userId: string) {
   // A 409 ends this intent. Never retain its body or offer to resend it.
   saveDraft(userId, null);
@@ -127,7 +151,12 @@ export function creationReviewReason(userId: string, draft: Draft) {
 
 export function acknowledgeCreationReview(userId: string) {
   if (lostReview?.userId === userId) lostReview.acknowledged = true;
-  if (temporaryConflict === userId) temporaryConflict = undefined;
+  if (temporaryConflict === userId) {
+    temporaryConflict = undefined;
+    setHistoryConflict();
+    // This explicit review also satisfies the unwritable-tab setup guard.
+    lostReview = { userId, acknowledged: true };
+  }
   try {
     const marker = sessionStorage.getItem(creationReviewKey);
     if (marker === userId || marker === "conflict:" + userId) sessionStorage.removeItem(creationReviewKey);
@@ -140,6 +169,8 @@ export function acknowledgeCreationReview(userId: string) {
 let fallback: { userId: string; draft: Draft } | undefined;
 
 export function forgetDraftMemory() {
+  initialEntry = false;
+  setHistoryConflict();
   lostReview = undefined;
   temporaryConflict = undefined;
   fallback = undefined;

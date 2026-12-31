@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { getMe, type EntryResult, type Membership, type WorkspaceEntry } from "@/lib/api/me";
-import { checkLostCreation } from "@/lib/workspace/onboarding";
+import { checkLostCreation, syncConflictReview } from "@/lib/workspace/onboarding";
 import { LogoutButton } from "./session-boundary";
 
 const Access = createContext<{ entry: WorkspaceEntry; membership: Membership | null; refreshAfterCreation: () => void } | null>(null);
@@ -82,7 +82,9 @@ function AccessCheck({ clinicId, children }: { clinicId: string | null; children
         if (next.state === "limited") retryAt = Date.now() + next.seconds * 1000;
         if (next.state === "verified") {
           clearRevokedSelection(next.entry);
-          const lost = location.pathname === "/app/clinics" && location.hash === "#lost";
+          const onSelector = location.pathname === "/app/clinics";
+          syncConflictReview(next.entry.user.id, onSelector);
+          const lost = onSelector && location.hash === "#lost";
           const additionalClinic = location.pathname === "/app/clinics/new"
             && next.entry.clinic_creation.allowed && next.entry.memberships.length > 0;
           if (lost || additionalClinic) {

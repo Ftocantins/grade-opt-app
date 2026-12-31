@@ -357,3 +357,43 @@ it("retains conflict review in memory when tab storage rejects writes and ignore
     clearAccountState();
   }
 });
+
+it("restores a conflict only for the original account and clears history on review or logout", async () => {
+  const blocked = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("full"); });
+  const reload = async () => {
+    vi.resetModules();
+    return import("@/lib/workspace/onboarding");
+  };
+  try {
+    const first = await reload();
+    first.recordCreationConflict(user);
+    history.replaceState({ router: true }, "", "/app/clinics#idempotency_conflict");
+    first.syncConflictReview(user, true);
+    const saved = history.state;
+    expect(saved).toEqual({ router: true, [first.creationReviewKey]: user });
+
+    const other = await reload();
+    other.syncConflictReview(clinic, true);
+    expect(other.creationReviewReason(clinic, initialDraft)).toBeNull();
+    expect(history.state).toEqual({ router: true });
+
+    history.replaceState(saved, "");
+    const same = await reload();
+    same.syncConflictReview(user, true);
+    expect(same.creationReviewReason(user, initialDraft)).toBe("idempotency_conflict");
+    same.acknowledgeCreationReview(user);
+    expect(history.state).toEqual({ router: true });
+    history.replaceState(saved, ""); // Back to an older entry in this document.
+    same.syncConflictReview(user, true);
+    expect(same.creationReviewReason(user, initialDraft)).toBeNull();
+
+    same.recordCreationConflict(user);
+    same.syncConflictReview(user, true);
+    same.forgetDraftMemory();
+    expect(history.state).toEqual({ router: true });
+    expect(same.creationReviewReason(user, initialDraft)).toBeNull();
+  } finally {
+    blocked.mockRestore();
+    clearAccountState();
+  }
+});
