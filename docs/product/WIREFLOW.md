@@ -2,6 +2,64 @@
 
 ## 1. High-Level App Architecture & Navigation Flow
 
+### Verified entry and onboarding
+
+PRD-01/02 v2.1 · Local candidate `2a3dda0` · [Acceptance evidence](../prd/02-V.md). This journey supersedes the prototype entry, selector, shell, dropdown and dashboard maps below. Other prototype screens remain design references.
+
+```mermaid
+flowchart TD
+  Login["/login"] --> Auth["Supabase Auth"]
+  Signup["Eligible local signup or recovery"] --> Confirm["Email and deliberate confirmation"]
+  Confirm --> Auth
+  Auth --> Check["Protected GET /me"]
+  URL["Direct /app route"] --> Check
+  Check -->|Persistent 401| Login
+  Check -->|Outage| Retry["Manual retry"] --> Check
+  Check -->|Verified /app| Choose{"Sole or valid preferred clinic?"}
+  Choose -->|Yes| Home["Gestor Dashboard or Gerente Agenda"]
+  Choose -->|No| List["/app/clinics"]
+  Check -->|Authorized existing link| Shell["Permitted section"]
+  Check -->|Explicit list| List
+  Home -->|Dropdown setup| List
+  Check -->|Setup| Gate{"Recovery or fresh setup?"}
+  Gate -->|Committed| Get["GET only and check current membership"]
+  Get -->|Active| Home
+  Gate -->|Valid pending| Replay["Retry unchanged key and body"]
+  Gate -->|Known loss or conflict| Review["Review list and acknowledge"] --> List
+  Gate -->|Additional without permission| List
+  List -->|Eligible deliberate start| Wizard["Identity then weekly hours"]
+  Gate -->|Eligible first or initiated visit| Wizard
+  Wizard --> Create["POST /clinics"]
+  Replay --> Create
+  Create -->|201 or 200| Get
+  Create -->|409| Review
+  Create -->|422| Wizard
+```
+
+| Screen and action | Verified behavior | Source under `frontend/` |
+|---|---|---|
+| Login, signup, resend | Confirm email before entry. Production registration is closed. | `app/(auth)/entry-form.tsx` |
+| Forgot password and confirmation | Generic feedback, deliberate verification, reset then local logout. Lost recovery state requires another link. | `app/auth/confirm/page.tsx`, `app/(auth)/reset-password/page.tsx` |
+| Protected workspace | Hide content during verification. Check again on focus and switch. Deny revoked links, retry outages, clear state across tabs on logout. | `lib/auth/workspace-access.tsx` |
+| Selector | Show name, role, Abrir clínica and Agenda for each active link. Offer fresh creation only with capacity. Known loss or conflict requires “Já conferi minhas clínicas” before starting. | `app/(workspace)/app/clinics/page.tsx` |
+| Clinic dropdown | Preserve permitted sections on switch. “Configurar nova clínica” returns to the list. No role simulation. | `components/workspace/app-shell.tsx` |
+| Setup entry | With active links require a selector start for each fresh visit. Reload returns to the list before restoring edits. Unknown history gets a neutral list. Preserve first setup and valid recovery. | `app/(workspace)/app/clinics/new/page.tsx` |
+| Setup form | Name, address, emails, optional 0–200 professional estimate and searchable zone. Start with an empty Monday–Sunday hourly grid from 07:00 to 20:00 including lunch. Drag, tap or use keyboard. Manhã 08:00–12:00 and Tarde 13:00–18:00 apply to selected days. | `components/workspace/onboarding-wizard.tsx` |
+| Completion | Verify current role. Gestor sees the real clinic name and empty dashboard. Gerente opens the schedule shell. No seeded operational content. | `lib/workspace/routing.ts`, `components/workspace/app-shell.tsx` |
+
+### Restricted clinics · Approved future journey
+
+[D44–D48](../architecture/DECISIONS.md) apply in later PRDs. This screen is absent from the verified build.
+
+| Situation | Intended experience |
+|---|---|
+| Commercial restriction | Preserve login and unaffected clinics. Show affected Gerentes a restriction notice. Give the Gestor a clinic selector and read-only dashboard. |
+| Renewal | Lead with “Reativar assinatura” and accurate, dated clinic aggregates. Show only measured outcomes or labeled estimates. Verified renewal restores eligible clinics and current access within 365 days. |
+| Download or start over | Keep “Baixar dados em CSV” accessible. Separate “Excluir clínica” from renewal. Show affected clinics, linked records, loss of access, immediate slot release and conditional 30-day recovery before reauthentication and confirmation. |
+| Downgrade or independent hold | Let the customer choose operational clinics within capacity. Keep excess clinics restricted. Show hold-specific instructions where payment alone cannot restore access. |
+
+### Historical prototype navigation
+
 Source review at `e5e7363` · 23 Next.js App Router pages · 5 native dialogs. **No frontend business action calls an API, database or worker.** The public site links directly into a synthetic workspace through the login preview. Anyone can also enter a workspace URL directly.
 
 In the diagram, **C** expands to `/app/[clinicId]`. The clinic layout wraps its child routes. There is no page at C alone. Edges from the shell indicate available destinations. Only the entry page uses `router.replace`.
@@ -64,6 +122,8 @@ flowchart TD
 - `frontend/app/(workspace)/layout.tsx` mounts `frontend/lib/workspace/store.tsx`. The provider initializes from `frontend/lib/workspace/synthetic-fixtures.ts`, then attempts to hydrate `gradeleve-workspace-v1` from localStorage. It persists clinics, active clinic ID, role, delegation simulation, sidebar and preferred schedule view. Undo is memory-only. The fresh default is Gestor at `/app/clinica-horizonte/dashboard`. The other fixture is `clinica-nova`.
 
 ## 2. Screen-by-Screen Wireframes & Action Maps
+
+Historical observations at `e5e7363`. For current screen behavior use [verified entry and onboarding](#verified-entry-and-onboarding).
 
 **Jump to a journey**  [Public site](#public-layout) · [Login](#login-preview) · [Clinic setup](#clinic-onboarding) · [Workspace](#clinic-layout-and-workspace-shell) · [Dashboard](#dashboard) · [Patients](#patients-list) · [Professionals](#professionals-list) · [Schedule](#schedule-week-and-mobile-day) · [Optimization](#optimization-hub) · [Import](#assisted-import) · [Settings](#clinic-settings) · [Integration inventory](#data-inventory-and-ownership) · [Gaps](#controls-and-missing-states)
 
@@ -1450,7 +1510,12 @@ flowchart LR
 
 ### Data inventory and ownership
 
-The authoritative frontend definitions are in `frontend/lib/workspace/types.ts`. The operations below refer to `frontend/lib/workspace/store.tsx` unless another file is named. The right column describes integration work inferred from current interactions. It makes no claim about existing server routes or deployed services.
+| Verified boundary | Integration | Remaining dependency |
+|---|---|---|
+| Identity and entry | Supabase Auth and FastAPI GET /me return verified account context, active links and remaining allowance. | 03 invitations and operational access, 14 live eligibility |
+| Setup and recovery | Account-scoped v2 draft, in-memory selector start and atomic POST /clinics with one audit and receipt. GET-only opening after commit. | 04 actual professional capacity, 14 live allocations, 15 deletion and recovery |
+
+**Historical inventory at `e5e7363`.** The prototype frontend definitions are in `frontend/lib/workspace/types.ts`. The operations below refer to `frontend/lib/workspace/store.tsx` unless another file is named. The right column describes integration work inferred from current interactions. It makes no claim about existing server routes or deployed services.
 
 | Data and actions | Current implementation | Integration needed to replace the simulation |
 |---|---|---|
@@ -1481,6 +1546,10 @@ The authoritative frontend definitions are in `frontend/lib/workspace/types.ts`.
 
 ### Controls and missing states
 
+**Current limits.** No production purchase source or clinical modules. GET /me omits consumed allocation. With zero links, spare allowance and no surviving evidence, first setup remains available under D41. HIGH-01 and MEDIUM-01 are resolved within this boundary.
+
+**Historical gaps at `e5e7363`**
+
 | Where | Observed behavior and planning consequence |
 |---|---|
 | Auth and public pages | Both auth submits and all credential fields are disabled. The prototype link works independently. Pricing has no checkout. Footer privacy and terms are copy only. The hero perspective labels and illustrative operations are static. No explicit TODO or FIXME markers were found in app, components or lib. |
@@ -1499,6 +1568,7 @@ The authoritative frontend definitions are in `frontend/lib/workspace/types.ts`.
 
 | Date | Revision | Scope | Verification |
 |---|---|---|---|
+| 2026-12-31 | `2a3dda0` | Verified 01/02 journey, recovery gate and separate future restriction flow | 28 local acceptance checks, 32 browser cases. Lifecycle design only. |
 | 2026-12-27 | `e5e7363` | Initial public, auth and workspace wireflow | Static route, control and state review |
 
 When changing a journey, update its screen table, the affected diagram, integration row and gap in the same revision. Record what was verified above.

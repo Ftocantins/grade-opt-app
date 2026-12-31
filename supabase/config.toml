@@ -1,0 +1,66 @@
+project_id = "gradeleve-local"
+
+[api]
+enabled = true
+port = 55321
+schemas = ["public"]
+
+[db]
+port = 55322
+shadow_port = 55320
+major_version = 17
+
+[db.migrations]
+enabled = true
+schema_paths = []
+
+[db.seed]
+enabled = true
+sql_paths = ["./seed.sql"]
+
+[auth]
+enabled = true
+site_url = "http://127.0.0.1:3000"
+additional_redirect_urls = []
+# Closed by default. Only the isolated CLI stack may opt in for fixture tests.
+enable_signup = false
+enable_anonymous_sign_ins = false
+minimum_password_length = 8
+
+[auth.email]
+enable_signup = true
+enable_confirmations = true
+
+[auth.hook.before_user_created]
+enabled = true
+uri = "pg-functions://postgres/local_purchases/before_user_created"
+
+[auth.sms]
+enable_signup = false
+
+[inbucket]
+enabled = true
+port = 55324
+
+[studio]
+enabled = false
+
+[analytics]
+enabled = false
+
+[realtime]
+enabled = false
+
+[storage]
+enabled = false
+
+[edge_runtime]
+enabled = false
+
+[auth.email.template.confirmation]
+subject = "Confirme seu e-mail no GradeLeve"
+content_path = "./supabase/templates/confirmation.html"
+
+[auth.email.template.recovery]
+subject = "Redefina sua senha do GradeLeve"
+content_path = "./supabase/templates/recovery.html"

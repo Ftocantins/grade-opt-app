@@ -1,595 +1,265 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import type { FormEvent } from "react";
+import { memo, useEffect, useRef, useState } from "react";
+import { ArrowRight, Minus, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, Check, Info } from "lucide-react";
+import { postClinic, type notices } from "@/lib/api/clinics";
+import { OperatingHoursGrid } from "./availability-grid";
 import { Button } from "@/components/ui/button";
-import { useWorkspace } from "@/lib/workspace/store";
 import {
-  CLINIC_SIZE_LABELS,
-  DAY_LABELS,
-  type ClinicSizeBand,
-  type DayOfWeek,
-  type OperatingShift,
-} from "@/lib/workspace/types";
+  endSetup, initialDraft, loadDraft, recordCreationConflict, resolvePendingRequest, saveDraft, submissionBody,
+  validateIdentity, timeZones, type Draft, type Errors, type Field,
+} from "@/lib/workspace/onboarding";
 
-const DRAFT_KEY = "gradeleve-onboarding-draft-v1";
+const ZoneOptions = memo(function ZoneOptions() {
+  return <datalist id="zones">{timeZones().map(zone => <option key={zone} value={zone} />)}</datalist>;
+});
 
-const ALL_DAYS: DayOfWeek[] = [0, 1, 2, 3, 4, 5, 6];
-const TIMEZONES = [
-  "America/Sao_Paulo",
-  "America/Manaus",
-  "America/Fortaleza",
-  "America/Recife",
-  "America/Belem",
-] as const;
-
-interface DraftState {
-  step: 1 | 2;
-  name: string;
-  address: string;
-  contactEmail: string;
-  institutionalEmail: string;
-  sizeBand: ClinicSizeBand;
-  timezone: string;
-  operatingDays: DayOfWeek[];
-  morningEnabled: boolean;
-  morningStart: number;
-  morningEnd: number;
-  afternoonEnabled: boolean;
-  afternoonStart: number;
-  afternoonEnd: number;
-}
-
-const DEFAULT_DRAFT: DraftState = {
-  step: 1,
-  name: "",
-  address: "",
-  contactEmail: "",
-  institutionalEmail: "",
-  sizeBand: "ate_20",
-  timezone: "America/Sao_Paulo",
-  operatingDays: [0, 1, 2, 3, 4],
-  morningEnabled: true,
-  morningStart: 8,
-  morningEnd: 12,
-  afternoonEnabled: true,
-  afternoonStart: 13,
-  afternoonEnd: 17,
+const labels = {
+  name: "Nome da clínica",
+  address: "Endereço",
+  contact_email: "E-mail de contato",
+  institutional_email: "E-mail institucional",
+  professional_count_estimate: "Número de profissionais",
+  timezone: "Fuso horário",
 };
 
-/**
- * Minimal 2-step onboarding wizard (Jornada D05, §5.1):
- * - Step 1: Institutional clinic data
- * - Step 2: Operating days & shifts
- * Intentionally excludes mandatory patient/professional setup.
- */
-export function OnboardingWizard() {
+export function RefreshSelector({ reason }: { reason?: keyof typeof notices }) {
   const router = useRouter();
-  const { createClinic } = useWorkspace();
-  const [draft, setDraft] = useState<DraftState>(DEFAULT_DRAFT);
-  const [error, setError] = useState<string | null>(null);
-
   useEffect(() => {
-    try {
-      const saved = window.sessionStorage.getItem(DRAFT_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved) as Partial<DraftState>;
-        setDraft((prev) => ({ ...prev, ...parsed }));
-      }
-    } catch {
-      // Ignore storage error
-    }
-  }, []);
+    router.replace(reason ? "/app/clinics#" + reason : "/app/clinics");
+  }, [router, reason]);
+  return <p role="status">Atualizando suas clínicas…</p>;
+}
 
+function RetryButton({ until, retry }: { until: number; retry: () => void }) {
+  const [seconds, setSeconds] = useState(() => Math.ceil((until - Date.now()) / 1000));
   useEffect(() => {
-    try {
-      window.sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
-    } catch {
-      // Ignore storage error
+    if (!until) return;
+    const timer = setInterval(() => {
+      const remaining = Math.ceil((until - Date.now()) / 1000);
+      setSeconds(remaining);
+      if (remaining <= 0) clearInterval(timer);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [until]);
+  return <Button disabled={seconds > 0} onClick={retry}>
+    {seconds > 0 ? "Tente novamente em " + seconds + " s." : "Tentar novamente"}
+  </Button>;
+}
+
+export function OnboardingWizard({ userId, allowed = true, onBusy, onCommitted }: {
+  userId: string; allowed?: boolean; onBusy?: (busy: boolean) => void; onCommitted?: () => void;
+}) {
+  const [{ draft, temporary }, setState] = useState(() => loadDraft(userId));
+  const [errors, setErrors] = useState<Errors>({});
+  const heading = useRef<HTMLHeadingElement>(null);
+  const { step, form } = draft;
+  const count = form.professional_count_estimate;
+
+  const [requestId, setRequestId] = useState<string>();
+  const [review, setReview] = useState<keyof typeof notices>();
+  const [busy, setBusy] = useState(false);
+  const [hoursError, setHoursError] = useState(false);
+  const active = useRef<AbortController | null>(null);
+  const focusInvalid = useRef(false);
+  useEffect(() => () => active.current?.abort(), []);
+
+  useEffect(() => { heading.current?.focus(); }, [step]);
+  useEffect(() => {
+    if (!focusInvalid.current) return;
+    focusInvalid.current = false;
+    const first = Object.keys(labels).find(key => Object.hasOwn(errors, key));
+    if (first) document.getElementById(first)?.focus();
+    else if (hoursError) document.querySelector<HTMLButtonElement>("table button")?.focus();
+  }, [errors, hoursError]);
+
+  async function submit() {
+    if (active.current || (!allowed && !draft.pendingKey) || (draft.retryAt ?? 0) > Date.now()) return;
+    const body = draft.body ?? submissionBody(form);
+    if (!body) return;
+    const intent = { pendingKey: draft.pendingKey ?? crypto.randomUUID(), body };
+    const pending = { ...draft, ...intent };
+    // A non-sensitive marker survives reload even if the tab cannot save the draft.
+    history.replaceState(history.state, "", "#confirmar-criacao");
+    setState(saveDraft(userId, pending));
+    const controller = new AbortController();
+    active.current = controller;
+    function lock(value: boolean) {
+      setBusy(value);
+      onBusy?.(value);
     }
-  }, [draft]);
-
-  const toggleDay = (day: DayOfWeek) => {
-    setDraft((prev) => {
-      const exists = prev.operatingDays.includes(day);
-      const next = exists
-        ? prev.operatingDays.filter((d) => d !== day)
-        : [...prev.operatingDays, day].sort((a, b) => a - b);
-      return { ...prev, operatingDays: next };
-    });
-  };
-
-  const handleNextStep = (event: FormEvent) => {
-    event.preventDefault();
-    if (!draft.name.trim()) {
-      setError("Informe o nome da clínica para continuar.");
+    setRequestId(undefined);
+    lock(true);
+    const timer = setTimeout(() => {
+      controller.abort();
+      active.current = null;
+      lock(false);
+    }, 15000);
+    controller.signal.addEventListener("abort", () => clearTimeout(timer), { once: true });
+    const result = await postClinic(userId, intent, controller.signal);
+    if (controller.signal.aborted) return;
+    clearTimeout(timer);
+    active.current = null;
+    lock(false);
+    if (result.state === "expired") return;
+    if (result.state === "retry") {
+      setRequestId(result.requestId);
+      if (result.seconds) setState(saveDraft(userId, { ...pending, retryAt: Date.now() + result.seconds * 1000 }));
       return;
     }
-    if (!draft.contactEmail.trim() || !draft.contactEmail.includes("@")) {
-      setError("Informe um e-mail de contato válido.");
-      return;
-    }
-    setError(null);
-    setDraft((prev) => ({ ...prev, step: 2 }));
-  };
 
-  const handleFinish = (event: FormEvent) => {
-    event.preventDefault();
-    if (draft.operatingDays.length === 0) {
-      setError("Selecione ao menos um dia de funcionamento.");
-      return;
-    }
-
-    const shifts: OperatingShift[] = [];
-    if (draft.morningEnabled) {
-      if (draft.morningEnd <= draft.morningStart) {
-        setError("O término do turno da manhã deve ser posterior ao início.");
-        return;
+    resolvePendingRequest(userId);
+    if (result.state !== "invalid") endSetup();
+    history.replaceState(history.state, "", location.pathname);
+    if (result.state === "created") {
+      update({ ...initialDraft, committedClinicId: result.clinicId });
+      onCommitted?.();
+    } else if (result.state === "review") {
+      if (result.reason === "idempotency_conflict") recordCreationConflict(userId);
+      else saveDraft(userId, null);
+      setReview(result.reason);
+    } else {
+      const invalid: Errors = {};
+      for (const key of Object.keys(labels) as Field[]) {
+        if (result.paths.includes(key)) invalid[key] = "Revise o campo " + labels[key] + ".";
       }
-      shifts.push({
-        id: "manha",
-        label: "Manhã",
-        startHour: draft.morningStart,
-        endHour: draft.morningEnd,
-      });
+      const identityError = Object.keys(invalid).length > 0;
+      update({ ...initialDraft, form, targetDays: draft.targetDays, step: identityError ? 1 : 2 });
+      focusInvalid.current = true;
+      setErrors(invalid);
+      setHoursError(!identityError);
     }
-    if (draft.afternoonEnabled) {
-      if (draft.afternoonEnd <= draft.afternoonStart) {
-        setError("O término do turno da tarde deve ser posterior ao início.");
-        return;
-      }
-      if (
-        draft.morningEnabled &&
-        draft.afternoonStart < draft.morningEnd
-      ) {
-        setError("O turno da tarde não pode se sobrepor ao turno da manhã.");
-        return;
-      }
-      shifts.push({
-        id: "tarde",
-        label: "Tarde",
-        startHour: draft.afternoonStart,
-        endHour: draft.afternoonEnd,
-      });
+  }
+
+  function update(next: Draft | null) {
+    setState(saveDraft(userId, next));
+    setErrors({});
+    setHoursError(false);
+  }
+
+  function change(key: Field, value: string) {
+    const next = { ...draft, form: { ...form, [key]: value } };
+    setState(saveDraft(userId, next));
+    if (errors[key]) {
+      const remaining = { ...errors };
+      delete remaining[key];
+      setErrors(remaining);
     }
+  }
 
-    if (shifts.length === 0) {
-      setError("Ative pelo menos um turno de atendimento.");
-      return;
-    }
+  function adjust(delta: number) {
+    const current = Number.isInteger(Number(count)) ? Number(count) : 0;
+    change("professional_count_estimate", String(Math.max(0, Math.min(200, current + delta))));
+  }
 
-    setError(null);
-    const created = createClinic({
-      name: draft.name,
-      address: draft.address || "Endereço a definir",
-      contactEmail: draft.contactEmail,
-      institutionalEmail: draft.institutionalEmail || draft.contactEmail,
-      sizeBand: draft.sizeBand,
-      timezone: draft.timezone,
-      operatingDays: draft.operatingDays,
-      operatingShifts: shifts,
-    });
+  function field(key: Field) {
+    const estimate = key === "professional_count_estimate";
+    const required = key === "name" || key === "contact_email" || key === "timezone";
+    return (
+      <div className="min-w-0">
+        <label htmlFor={key} className="block text-sm font-medium">
+          {labels[key]}{!required && <span className="font-normal text-secondary"> (opcional)</span>}
+        </label>
+        <div className="mt-2 flex items-center gap-1">
+          {estimate && (
+            <Button size="compact" variant="ghost" aria-label="Diminuir número de profissionais"
+              disabled={count === "0"} onClick={() => adjust(-1)}><Minus size={18} /></Button>
+          )}
+          <input id={key} required={required} value={form[key]}
+            type={key.endsWith("email") ? "email" : "text"}
+            list={key === "timezone" ? "zones" : undefined}
+            onFocus={key === "timezone" ? event => event.currentTarget.select() : undefined}
+            onChange={event => change(key, event.target.value)}
+            aria-invalid={!!errors[key]} aria-describedby={errors[key] ? key + "-error" : undefined}
+            className="min-h-12 w-full min-w-0 rounded-2xl border border-rule bg-canvas px-4 aria-invalid:border-red-700"
+            {...(estimate && {
+              role: "spinbutton", inputMode: "numeric", "aria-valuemin": 0, "aria-valuemax": 200,
+              "aria-valuenow": count && /^\d+$/.test(count) && Number(count) <= 200 ? Number(count) : undefined,
+              onKeyDown(event) {
+                if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+                  event.preventDefault();
+                  adjust(event.key === "ArrowUp" ? 1 : -1);
+                }
+              },
+            })}
+          />
+          {estimate && (
+            <Button size="compact" variant="ghost" aria-label="Aumentar número de profissionais"
+              disabled={count === "200"} onClick={() => adjust(1)}><Plus size={18} /></Button>
+          )}
+        </div>
+        {errors[key] && <p className="mt-1 text-sm text-red-800" id={key + "-error"}>{errors[key]}</p>}
+      </div>
+    );
+  }
 
-    try {
-      window.sessionStorage.removeItem(DRAFT_KEY);
-    } catch {
-      // Ignore
-    }
-
-    router.push(`/app/${created.id}/dashboard`);
-  };
+  if (review) return <RefreshSelector reason={review} />;
+  if (draft.committedClinicId) return <p role="status">Clínica criada.</p>;
+  if (busy) return <p role="status" aria-busy="true">Criando clínica…</p>;
+  if (draft.pendingKey) return (
+    <div className="space-y-4">
+      <p role="alert">Não foi possível confirmar a criação.</p>
+      {requestId && <p className="break-all text-sm">Código de suporte {requestId}</p>}
+      {temporary && <p>O rascunho ficará disponível apenas nesta página.</p>}
+      <RetryButton until={draft.retryAt ?? 0} retry={submit} />
+    </div>
+  );
+  if (!allowed) return <p role="status">Criação de clínica indisponível.</p>;
 
   return (
-    <div className="mx-auto w-full max-w-[680px]">
-      {/* Step indicator */}
-      <div className="mb-8 space-y-3">
-        <div className="flex items-center justify-between text-xs font-semibold tracking-[0.05em] text-primary uppercase">
-          <span>Etapa {draft.step} de 2</span>
-          <span>Configuração inicial mínima</span>
-        </div>
-        <div className="h-2 w-full overflow-hidden rounded-full bg-stone">
-          <div
-            className="h-full rounded-full bg-primary transition-[width] duration-200"
-            style={{ width: draft.step === 1 ? "50%" : "100%" }}
-          />
-        </div>
-      </div>
-
-      <div className="rounded-[32px] border border-rule/80 bg-surface p-6 shadow-subtle sm:p-9">
-        {draft.step === 1 ? (
-          <form onSubmit={handleNextStep} className="space-y-5" noValidate>
-            <div>
-              <h1 className="type-heading-sm text-ink">Dados da clínica</h1>
-              <p className="mt-1.5 text-sm leading-relaxed text-secondary">
-                Configure apenas as informações institucionais básicas.
-                Profissionais, pacientes e importação de arquivos serão
-                organizados depois, no painel da clínica.
-              </p>
+    <section className="space-y-5 rounded-3xl border border-rule bg-surface p-5 shadow-subtle sm:p-8">
+      <p className="text-sm font-medium text-primary">Etapa {step} de 2</p>
+      <h2 ref={heading} tabIndex={-1} className="text-xl font-semibold">
+        {step === 1 ? "Dados da clínica" : "Dias e horários de funcionamento"}
+      </h2>
+      {temporary && <p role="status">O rascunho ficará disponível apenas nesta página.</p>}
+      {step === 1 ? (
+        <form noValidate className="space-y-5" onSubmit={event => {
+          event.preventDefault();
+          const { errors } = validateIdentity(form);
+          const first = Object.keys(errors)[0];
+          if (first) {
+            setErrors(errors);
+            document.getElementById(first)?.focus();
+            return;
+          }
+          update({ ...draft, step: 2 });
+        }}>
+          {Object.keys(errors).length > 0 && (
+            <div role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-800">
+              Confira os campos indicados.
+              <ul>{Object.keys(errors).map(key => (
+                <li key={key}><a className="underline" href={"#" + key}>{labels[key as Field]}</a></li>
+              ))}</ul>
             </div>
-
-            {error ? (
-              <div
-                role="alert"
-                className="rounded-2xl border border-error/30 bg-[#FDF3F2] px-4 py-3 text-xs font-medium text-error"
-              >
-                {error}
-              </div>
-            ) : null}
-
-            <div>
-              <label
-                htmlFor="clinic-name"
-                className="block text-sm font-medium text-ink"
-              >
-                Nome da clínica *
-              </label>
-              <input
-                id="clinic-name"
-                type="text"
-                value={draft.name}
-                onChange={(e) =>
-                  setDraft((prev) => ({ ...prev, name: e.target.value }))
-                }
-                placeholder="Ex.: Clínica Cuidar Bem"
-                required
-                className="mt-1.5 min-h-[48px] w-full rounded-[14px] border border-control-border bg-canvas px-4 text-base text-ink placeholder:text-secondary/60"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="clinic-address"
-                className="block text-sm font-medium text-ink"
-              >
-                Endereço
-              </label>
-              <input
-                id="clinic-address"
-                type="text"
-                value={draft.address}
-                onChange={(e) =>
-                  setDraft((prev) => ({ ...prev, address: e.target.value }))
-                }
-                placeholder="Rua, número, cidade - UF"
-                className="mt-1.5 min-h-[48px] w-full rounded-[14px] border border-control-border bg-canvas px-4 text-base text-ink placeholder:text-secondary/60"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label
-                  htmlFor="clinic-contact-email"
-                  className="block text-sm font-medium text-ink"
-                >
-                  E-mail de contato *
-                </label>
-                <input
-                  id="clinic-contact-email"
-                  type="email"
-                  value={draft.contactEmail}
-                  onChange={(e) =>
-                    setDraft((prev) => ({
-                      ...prev,
-                      contactEmail: e.target.value,
-                    }))
-                  }
-                  placeholder="contato@clinica.exemplo"
-                  required
-                  className="mt-1.5 min-h-[48px] w-full rounded-[14px] border border-control-border bg-canvas px-4 text-base text-ink placeholder:text-secondary/60"
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="clinic-inst-email"
-                  className="block text-sm font-medium text-ink"
-                >
-                  E-mail institucional
-                </label>
-                <input
-                  id="clinic-inst-email"
-                  type="email"
-                  value={draft.institutionalEmail}
-                  onChange={(e) =>
-                    setDraft((prev) => ({
-                      ...prev,
-                      institutionalEmail: e.target.value,
-                    }))
-                  }
-                  placeholder="Opcional (pode repetir contato)"
-                  className="mt-1.5 min-h-[48px] w-full rounded-[14px] border border-control-border bg-canvas px-4 text-base text-ink placeholder:text-secondary/60"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label
-                  htmlFor="clinic-size"
-                  className="block text-sm font-medium text-ink"
-                >
-                  Porte estimado
-                </label>
-                <select
-                  id="clinic-size"
-                  value={draft.sizeBand}
-                  onChange={(e) =>
-                    setDraft((prev) => ({
-                      ...prev,
-                      sizeBand: e.target.value as ClinicSizeBand,
-                    }))
-                  }
-                  className="mt-1.5 min-h-[48px] w-full rounded-[14px] border border-control-border bg-canvas px-3 text-base text-ink"
-                >
-                  {(Object.keys(CLINIC_SIZE_LABELS) as ClinicSizeBand[]).map(
-                    (band) => (
-                      <option key={band} value={band}>
-                        {CLINIC_SIZE_LABELS[band]}
-                      </option>
-                    )
-                  )}
-                </select>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="clinic-tz"
-                  className="block text-sm font-medium text-ink"
-                >
-                  Fuso horário
-                </label>
-                <select
-                  id="clinic-tz"
-                  value={draft.timezone}
-                  onChange={(e) =>
-                    setDraft((prev) => ({ ...prev, timezone: e.target.value }))
-                  }
-                  className="mt-1.5 min-h-[48px] w-full rounded-[14px] border border-control-border bg-canvas px-3 text-base text-ink"
-                >
-                  {TIMEZONES.map((tz) => (
-                    <option key={tz} value={tz}>
-                      {tz}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <div className="flex items-start gap-2.5 rounded-2xl bg-stage-base/55 p-3.5 text-xs text-ink">
-              <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-              <p>
-                Este rascunho é salvo localmente durante o preenchimento (dados
-                sintéticos de demonstração).
-              </p>
-            </div>
-
-            <div className="flex justify-end pt-2">
-              <Button type="submit" variant="primary" size="md">
-                Continuar para funcionamento
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Button>
-            </div>
-          </form>
-        ) : (
-          <form onSubmit={handleFinish} className="space-y-6" noValidate>
-            <div>
-              <h1 className="type-heading-sm text-ink">
-                Dias e horários de funcionamento
-              </h1>
-              <p className="mt-1.5 text-sm leading-relaxed text-secondary">
-                Defina os dias ativos e os turnos da clínica. A grade semanal da
-                agenda será construída automaticamente a partir desta
-                configuração.
-              </p>
-            </div>
-
-            {error ? (
-              <div
-                role="alert"
-                className="rounded-2xl border border-error/30 bg-[#FDF3F2] px-4 py-3 text-xs font-medium text-error"
-              >
-                {error}
-              </div>
-            ) : null}
-
-            <div className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-sm font-medium text-ink">
-                  Dias de atendimento
-                </p>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setDraft((prev) => ({
-                        ...prev,
-                        operatingDays: [0, 1, 2, 3, 4],
-                      }))
-                    }
-                    className="rounded-full border border-rule bg-canvas px-3 py-1 text-xs font-medium text-ink hover:bg-stone cursor-pointer"
-                  >
-                    Seg–Sex
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setDraft((prev) => ({
-                        ...prev,
-                        operatingDays: [0, 1, 2, 3, 4, 5, 6],
-                      }))
-                    }
-                    className="rounded-full border border-rule bg-canvas px-3 py-1 text-xs font-medium text-ink hover:bg-stone cursor-pointer"
-                  >
-                    Seg–Dom
-                  </button>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap gap-2">
-                {ALL_DAYS.map((day) => {
-                  const selected = draft.operatingDays.includes(day);
-                  return (
-                    <button
-                      key={day}
-                      type="button"
-                      aria-pressed={selected}
-                      onClick={() => toggleDay(day)}
-                      className={`inline-flex min-h-[44px] min-w-[56px] items-center justify-center rounded-xl border px-3 text-sm font-medium transition-colors cursor-pointer ${
-                        selected
-                          ? "border-primary bg-primary text-canvas"
-                          : "border-control-border/60 bg-canvas text-ink hover:bg-stone"
-                      }`}
-                    >
-                      {DAY_LABELS[day]}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="rounded-2xl border border-rule bg-canvas p-4 space-y-3">
-                <label className="flex items-center gap-2.5 text-sm font-semibold text-ink cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={draft.morningEnabled}
-                    onChange={(e) =>
-                      setDraft((prev) => ({
-                        ...prev,
-                        morningEnabled: e.target.checked,
-                      }))
-                    }
-                    className="h-4 w-4 accent-[#155d49]"
-                  />
-                  Turno da manhã
-                </label>
-                <div className="grid grid-cols-2 gap-2 text-xs">
-                  <label className="space-y-1">
-                    <span className="text-secondary">Início</span>
-                    <select
-                      disabled={!draft.morningEnabled}
-                      value={draft.morningStart}
-                      onChange={(e) =>
-                        setDraft((prev) => ({
-                          ...prev,
-                          morningStart: Number(e.target.value),
-                        }))
-                      }
-                      className="min-h-[40px] w-full rounded-xl border border-control-border bg-surface px-2 text-sm text-ink disabled:opacity-50"
-                    >
-                      {[7, 8, 9, 10].map((h) => (
-                        <option key={h} value={h}>
-                          {String(h).padStart(2, "0")}:00
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="space-y-1">
-                    <span className="text-secondary">Término</span>
-                    <select
-                      disabled={!draft.morningEnabled}
-                      value={draft.morningEnd}
-                      onChange={(e) =>
-                        setDraft((prev) => ({
-                          ...prev,
-                          morningEnd: Number(e.target.value),
-                        }))
-                      }
-                      className="min-h-[40px] w-full rounded-xl border border-control-border bg-surface px-2 text-sm text-ink disabled:opacity-50"
-                    >
-                      {[11, 12, 13].map((h) => (
-                        <option key={h} value={h}>
-                          {String(h).padStart(2, "0")}:00
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                </div>
-              </div>
-
-              <div className="rounded-2xl border border-rule bg-canvas p-4 space-y-3">
-                <label className="flex items-center gap-2.5 text-sm font-semibold text-ink cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={draft.afternoonEnabled}
-                    onChange={(e) =>
-                      setDraft((prev) => ({
-                        ...prev,
-                        afternoonEnabled: e.target.checked,
-                      }))
-                    }
-                    className="h-4 w-4 accent-[#155d49]"
-                  />
-                  Turno da tarde
-                </label>
-                <div className="grid grid-cols-2 gap-2 text-xs">
-                  <label className="space-y-1">
-                    <span className="text-secondary">Início</span>
-                    <select
-                      disabled={!draft.afternoonEnabled}
-                      value={draft.afternoonStart}
-                      onChange={(e) =>
-                        setDraft((prev) => ({
-                          ...prev,
-                          afternoonStart: Number(e.target.value),
-                        }))
-                      }
-                      className="min-h-[40px] w-full rounded-xl border border-control-border bg-surface px-2 text-sm text-ink disabled:opacity-50"
-                    >
-                      {[12, 13, 14, 15].map((h) => (
-                        <option key={h} value={h}>
-                          {String(h).padStart(2, "0")}:00
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="space-y-1">
-                    <span className="text-secondary">Término</span>
-                    <select
-                      disabled={!draft.afternoonEnabled}
-                      value={draft.afternoonEnd}
-                      onChange={(e) =>
-                        setDraft((prev) => ({
-                          ...prev,
-                          afternoonEnd: Number(e.target.value),
-                        }))
-                      }
-                      className="min-h-[40px] w-full rounded-xl border border-control-border bg-surface px-2 text-sm text-ink disabled:opacity-50"
-                    >
-                      {[16, 17, 18, 19, 20].map((h) => (
-                        <option key={h} value={h}>
-                          {String(h).padStart(2, "0")}:00
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="md"
-                onClick={() => {
-                  setError(null);
-                  setDraft((prev) => ({ ...prev, step: 1 }));
-                }}
-              >
-                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                Voltar
-              </Button>
-              <Button type="submit" variant="primary" size="md">
-                <Check className="h-4 w-4" aria-hidden="true" />
-                Concluir e abrir dashboard
-              </Button>
-            </div>
-          </form>
-        )}
-      </div>
-    </div>
+          )}
+          {field("name")}
+          {field("address")}
+          <div className="grid gap-5 sm:grid-cols-2">
+            {field("contact_email")}
+            {field("institutional_email")}
+            {field("professional_count_estimate")}
+            {field("timezone")}
+          </div>
+          <ZoneOptions />
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-rule pt-5">
+            <Button variant="ghost" onClick={() => { update(null); heading.current?.focus(); }}>Descartar rascunho</Button>
+            <Button type="submit">Continuar para funcionamento <ArrowRight size={18} aria-hidden="true" /></Button>
+          </div>
+        </form>
+      ) : (
+        <>
+          {hoursError && <p role="alert">Revise os horários de funcionamento antes de continuar.</p>}
+          <OperatingHoursGrid value={form.operating_hours} targets={draft.targetDays}
+            onTargets={targetDays => update({ ...draft, targetDays })}
+            onChange={operating_hours => update({ ...draft, form: { ...form, operating_hours } })} />
+          <div className="flex flex-wrap justify-between gap-3">
+            <Button variant="outline" onClick={() => update({ ...draft, step: 1 })}>Voltar</Button>
+            <Button disabled={!form.operating_hours.length} onClick={submit}>Concluir e abrir dashboard</Button>
+          </div>
+        </>
+      )}
+    </section>
   );
 }

@@ -1,12 +1,5 @@
-"use client";
+import { EmptySection } from "@/components/workspace/empty-section";
 
-import { useParams } from "next/navigation";
-import { PatientsListView } from "@/components/workspace/patients/patients-list-view";
-import { useWorkspace } from "@/lib/workspace/store";
-
-export default function ClinicPatientsPage() {
-  const params = useParams<{ clinicId: string }>();
-  const { getClinicById, activeClinic } = useWorkspace();
-  const clinic = getClinicById(params?.clinicId ?? "") ?? activeClinic;
-  return <PatientsListView clinic={clinic} />;
+export default function Page() {
+  return <EmptySection title="Pacientes" />;
 }

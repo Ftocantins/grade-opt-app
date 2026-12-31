@@ -1,137 +1,81 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, Building2, Plus } from "lucide-react";
-import { GradeLeveLogo } from "@/components/brand/gradeleve-logo";
-import { ButtonLink } from "@/components/ui/button";
-import { useWorkspace } from "@/lib/workspace/store";
-import { CLINIC_SIZE_LABELS, DAY_LABELS } from "@/lib/workspace/types";
+import { useState } from "react";
+import { notices } from "@/lib/api/clinics";
+import { ArrowRight, Building2, CalendarDays, Plus } from "lucide-react";
+import { WorkspaceHeader } from "@/components/workspace/app-shell";
+import { buttonClasses, ButtonLink } from "@/components/ui/button";
+import { useWorkspaceAccess } from "@/lib/auth/workspace-access";
+import { acknowledgeCreationReview, creationReviewReason, loadDraft, startSetup } from "@/lib/workspace/onboarding";
+import { destination } from "@/lib/workspace/routing";
 
 export default function ClinicsSelectorPage() {
-  const router = useRouter();
-  const { clinics, activeRole, switchClinic } = useWorkspace();
-
-  const handleOpen = (clinicId: string) => {
-    switchClinic(clinicId);
-    const dest = activeRole === "gerente" ? "schedule" : "dashboard";
-    router.push(`/app/${clinicId}/${dest}`);
-  };
-
+  const { entry } = useWorkspaceAccess();
+  const { draft } = loadDraft(entry.user.id);
+  const committed = draft.committedClinicId;
+  // A stale conflict URL must not re-arm review after acknowledgment or account change.
+  const fragment = window.location.hash.slice(1);
+  const reason = creationReviewReason(entry.user.id, draft) ?? (fragment === "idempotency_conflict" ? "" : fragment);
+  const notice = Object.hasOwn(notices, reason) ? notices[reason as keyof typeof notices] : null;
+  const [reviewed, setReviewed] = useState(false);
+  const review = reason === "lost" || reason === "idempotency_conflict";
   return (
-    <div className="flex min-h-dvh flex-col bg-canvas text-ink">
-      <header className="border-b border-rule/75 bg-surface px-4 py-4 sm:px-8">
-        <div className="mx-auto flex max-w-[1120px] items-center justify-between gap-4">
-          <Link href="/" aria-label="GradeLeve — Página inicial">
-            <GradeLeveLogo variant="light" />
-          </Link>
-          <Link
-            href="/"
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-3 text-sm font-medium text-secondary hover:bg-stone hover:text-ink"
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            Voltar ao site
-          </Link>
-        </div>
-      </header>
-
-      <main
-        id="conteudo-principal"
-        className="mx-auto w-full max-w-[1120px] flex-1 px-4 py-12 sm:px-8"
-      >
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-          <div>
-            <p className="text-xs font-semibold tracking-[0.06em] text-primary uppercase">
-              Seletor multi-clínica · dados sintéticos
-            </p>
-            <h1 className="type-heading-sm mt-1.5 text-ink">
-              Escolha a clínica para acessar
-            </h1>
-            <p className="mt-1.5 text-sm text-secondary">
-              O acesso em produção é resolvido no servidor por vínculo
-              (membership) ativo. Aqui você pode alternar entre clínicas
-              fictícias.
-            </p>
-          </div>
-          <ButtonLink href="/app/clinics/new" variant="primary" size="compact">
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            Configurar nova clínica
-          </ButtonLink>
-        </div>
-
-        <div className="mt-8 grid grid-cols-1 gap-5 md:grid-cols-2">
-          {clinics.map((clinic) => {
-            const days = clinic.operatingDays
-              .map((d) => DAY_LABELS[d])
-              .join(", ");
-            const shifts = clinic.operatingShifts
-              .map(
-                (s) =>
-                  `${String(s.startHour).padStart(2, "0")}h–${String(s.endHour).padStart(2, "0")}h`
-              )
-              .join(" · ");
-            const isEmpty =
-              clinic.patients.length === 0 && clinic.professionals.length === 0;
-
-            return (
-              <article
-                key={clinic.id}
-                className="flex flex-col justify-between rounded-[28px] border border-rule/80 bg-surface p-6 shadow-subtle"
-              >
-                <div>
-                  <div className="flex items-start justify-between gap-3">
-                    <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-stage-base text-primary">
-                      <Building2 className="h-5 w-5" aria-hidden="true" />
-                    </span>
-                    <span className="rounded-full bg-stone px-3 py-1 text-xs font-medium text-ink">
-                      {activeRole === "gestor" ? "Gestor" : "Gerente"}
-                    </span>
+    <>
+      <WorkspaceHeader />
+      <main id="conteudo-principal" tabIndex={-1} className="mx-auto max-w-3xl px-5 py-10 sm:py-16">
+        <p className="mb-3 text-sm font-medium break-all text-primary">{entry.user.email}</p>
+        <h1 className="type-heading-sm">{entry.memberships.length ? "Escolha uma clínica" : "Você ainda não tem uma clínica."}</h1>
+        {notice && <p role="alert" className="mt-4 font-medium text-red-800">{notice}</p>}
+        {review && <p className="mt-2">Confira se a clínica já aparece na lista antes de iniciar uma nova criação.</p>}
+        {entry.memberships.length > 0 && (
+          <ul aria-label="Minhas clínicas" className="mt-7 grid gap-4 sm:grid-cols-2">
+            {entry.memberships.map(member => (
+              <li key={member.clinic_id}
+                className="flex min-w-0 flex-col gap-5 rounded-3xl border border-rule bg-surface p-5 shadow-subtle">
+                <div className="flex flex-1 items-start gap-3">
+                  <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-stage-base text-primary">
+                    <Building2 size={21} aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <h2 className="font-semibold [overflow-wrap:anywhere]">{member.clinic_name}</h2>
+                    <p className="text-sm text-secondary">{member.role === "gestor" ? "Gestor" : "Gerente"}</p>
                   </div>
-
-                  <h2 className="mt-4 text-lg font-semibold text-ink">
-                    {clinic.name}
-                  </h2>
-                  <p className="mt-1 text-xs text-secondary">{clinic.address}</p>
-
-                  <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-rule/75 pt-4 text-xs">
-                    <div>
-                      <dt className="text-secondary">Funcionamento</dt>
-                      <dd className="mt-0.5 font-medium text-ink">
-                        {days} ({shifts})
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-secondary">Porte / Estado</dt>
-                      <dd className="mt-0.5 font-medium text-ink">
-                        {CLINIC_SIZE_LABELS[clinic.sizeBand]} ·{" "}
-                        {isEmpty ? "Vazia" : `${clinic.patients.length} pac.`}
-                      </dd>
-                    </div>
-                  </dl>
                 </div>
-
-                <div className="mt-6 flex flex-wrap items-center gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => handleOpen(clinic.id)}
-                    className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-[16px] bg-primary px-4 text-sm font-medium text-canvas transition-colors hover:bg-primary-hover cursor-pointer"
-                  >
+                <div className="flex flex-wrap gap-1">
+                  <ButtonLink href={destination(member)} size="compact">
                     Abrir clínica
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                  <Link
-                    href={`/app/${clinic.id}/schedule`}
-                    onClick={() => switchClinic(clinic.id)}
-                    className="inline-flex min-h-[44px] items-center justify-center rounded-[16px] border border-ink/25 px-4 text-sm font-medium text-ink hover:bg-stone"
-                  >
-                    Agenda
-                  </Link>
+                    <span className="sr-only">{member.clinic_name} {member.role === "gestor" ? "Gestor" : "Gerente"}</span>
+                    <ArrowRight size={16} aria-hidden="true" />
+                  </ButtonLink>
+                  <ButtonLink href={destination(member, "schedule")} variant="ghost" size="compact">
+                    <CalendarDays size={16} aria-hidden="true" />
+                    Agenda <span className="sr-only">de {member.clinic_name}</span>
+                  </ButtonLink>
                 </div>
-              </article>
-            );
-          })}
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="mt-8 border-t border-rule pt-6">
+          {committed ? (
+            <ButtonLink href="/app/clinics/new">Reabrir clínica</ButtonLink>
+          ) : entry.clinic_creation.allowed && review && !reviewed ? (
+            <button type="button" className="min-h-11 text-primary underline" onClick={() => {
+              acknowledgeCreationReview(entry.user.id);
+              history.replaceState(history.state, "", location.pathname);
+              setReviewed(true);
+            }}>
+              Já conferi minhas clínicas
+            </button>
+          ) : entry.clinic_creation.allowed ? (
+            <Link href="/app/clinics/new" className={buttonClasses()}
+              onNavigate={() => startSetup(entry.user.id)}>
+              <Plus size={18} aria-hidden="true" />Configurar nova clínica
+            </Link>
+          ) : <p className="text-sm text-secondary">Criação de clínica indisponível.</p>}
         </div>
       </main>
-    </div>
+    </>
   );
 }

@@ -114,7 +114,7 @@ A protected Next.js server component can also call FastAPI. If it queried Supaba
 | Surface | GradeLeve behavior |
 |---|---|
 | Public | Green, light PT-BR interface with subtle neuroscience references. Landing page for TEA clinics, savings calculator section and page, FAQ, pricing when defined, login and registration. Keep trial conditions configurable. |
-| Onboarding | Clinic name, address, contact and institutional emails, estimated patient band, time zone and non-overlapping opening intervals. Allow matching emails. Offer assisted import separately and allow skipping it. |
+| Onboarding | Clinic name, address, contact and institutional emails, optional professional estimate (0–200), time zone and non-overlapping opening intervals. Allow matching emails. Offer assisted import separately and allow skipping it. |
 | Dashboard | Show open hours, active and contracted professionals, hours per professional, capacity by specialty, unresolved requests, import issues and admission decisions. Empty clinics get next actions. |
 | Weekly calendar | Default clinic week, filters per professional and patient, linked patient detail, multi-day selection, full-time shortcuts for weekdays or all operating days, drag preview and keyboard/form alternative. Restrict shortcuts to operating intervals. Calendar library remains open. |
 | Intake | Manual form or reviewed free-text extraction creates typed demand. A manual form may still request optimization. Only explicitly fixed scheduling bypasses the solver. |
@@ -177,12 +177,14 @@ sequenceDiagram
 
 **Vocabulary.** A JWT is a signed token. Its subject identifies the account. JWKS exposes public verification keys for asymmetric signing. A membership connects the account to a clinic. A permission allows a particular action. RLS means row-level security, the database rules filtering which records a role may read or change.
 
+Gate account creation at the provider boundary using verified purchase eligibility. PRD-03 adds verified invitations. For 01/02 allow synthetic purchases only in isolated local tests and development. Block production registration pending live verification.
+
 Use the Supabase session helpers for signup, confirmation, login, password recovery, refresh and logout. Configure allowed redirect URLs and a production email sender. Send only the access token to FastAPI. A clinic selected in a URL or a hidden UI button provides no proof of access.
 
 **Authorization sequence**
 
 1. Validate the Supabase access token using an established library, configured issuer, audience, expiry and allowed signing algorithm. With asymmetric keys use cached JWKS and handle key rotation. Reject an unrecognized issuer or key. Never use email as the account key.
-2. Resolve the authenticated subject. For account bootstrap, allow only self-profile, clinic creation or valid invitation acceptance. For other operations, check active membership and permission or an explicit patient grant. Treat every URL ID as untrusted.
+2. Resolve the authenticated subject. For account bootstrap, allow only self-profile and membership discovery, eligible clinic creation or valid invitation acceptance in PRD-03. For other operations, check active membership and permission or an explicit patient grant. Treat every URL ID as untrusted.
 3. In a database transaction, set verified identity and scope locally. Restrict membership lookup to the caller's own links. Require clinic filters and RLS policies for reads and writes, including WITH CHECK. Use non-owner runtime roles without BYPASSRLS. Missing context must deny access. Test reused pooled connections.
 4. Put clinic_id on tenant rows and enforce same-clinic references with composite keys. For portal reads additionally restrict by authorized patient and published version. A clinic filter alone exposes other families. Use a narrow worker claim operation returning only leased job identifiers, then restrict snapshot and result access to that job.
 5. Serialize manager invitation acceptance on the clinic row, recheck active count and consume the invitation atomically. Cap active Gerentes at three. Prevent self-escalation and removal of the last Gestor without a valid transfer.
@@ -434,35 +436,39 @@ flowchart TD
 
 ```mermaid
 sequenceDiagram
-    participant U as Gestor
+participant U as Buyer
     participant F as FastAPI
     participant S as Stripe
     participant D as PostgreSQL
-    U->>F: Choose an allowed clinic plan
-    F->>D: Check billing permission and clinic mapping
-    F->>S: Create Checkout Session
-    S-->>F: Checkout URL
-    F-->>U: Redirect to hosted checkout
-    S->>F: Signed webhook
-    F->>F: Verify raw body and signature
-    F->>D: Deduplicate event and update subscription
-    F-->>S: Acknowledge durable processing
-    U->>F: Read current plan or open Customer Portal
-    F-->>U: Authorized plan state or portal URL
+    participant A as Supabase Auth
+    U->>F: Choose plan before registration
+    F->>S: Create checkout for allowed price
+    S-->>U: Hosted checkout
+    S->>F: Signed payment event
+    F->>D: Deduplicate and record verified purchase
+    U->>A: Register with purchase email
+    A->>D: Check eligibility before account creation
+    A-->>U: Confirm email
+    U->>F: Create clinic with confirmed identity
+    F->>D: Allocate capacity and create clinic with Gestor atomically
+    D-->>F: Committed receipt
+    F-->>U: Open authorized clinic
 ```
 
-**Stripe is the sole payment provider.** A subscription belongs to the clinic. The backend maps an allowed plan to a Stripe Price ID and controls customer linkage. Store the customer ID, subscription ID, price, status, relevant period dates and unique processed event IDs. Keep patient names and clinical details out of payment metadata.
+This diagram describes the PRD-14 production target. PRD-01/02 exercise only the eligibility and allocation interfaces with local synthetic purchases. Existing accounts retain login and recovery.
+
+**Stripe is the sole payment provider.** A purchaser can hold a subscription before any clinic exists. Each covered clinic consumes one allowance under that subscription. Professional limits apply across its clinics. Purchase alone grants no clinical authority. See [D32–D37](DECISIONS.md). The backend maps an allowed plan to a Stripe Price ID and controls customer linkage. Store the customer ID, subscription ID, price, status, relevant period dates and unique processed event IDs. Keep patient names and clinical details out of payment metadata.
 
 | Building block | Purpose |
 |---|---|
 | Stripe Products and Prices | Define the commercial plan, amount, currency and recurring interval. |
-| POST /billing/checkout-session | Verify the clinic's billing permission and use an idempotency key when creating a session. |
+| POST /billing/checkout-session | Allow initial purchase without a clinic. Validate plan and checkout identity server-side, require billing authority for existing subscriptions and use idempotency keys. |
 | POST /billing/portal-session | Create a short-lived route to Stripe's hosted billing management for the correct customer. |
 | POST /webhooks/stripe | Authenticate using the webhook signing secret and raw request. Deduplicate deliveries and reconcile out-of-order changes against Stripe. |
 | GET /billing/status | Return the synchronized subscription and allowed features. A successful redirect alone grants nothing. |
 | Entitlement checks | Apply commercial limits in FastAPI independently of user permissions. A paid plan cannot grant access to someone else's patients. |
 
-Handle checkout completion, subscription updates and deletion, paid invoices and payment failures. If processing is slow, persist a verified event and enqueue it transactionally before acknowledging. Test duplicate delivery, cancellation and recovery. Pricing, grace periods and what remains accessible after nonpayment are product decisions.
+Handle checkout completion, subscription updates and deletion, paid invoices and payment failures. If processing is slow, persist a verified event and enqueue it transactionally before acknowledging. Test duplicate delivery, cancellation and recovery. [D44–D48](DECISIONS.md) govern future access during payment failure, restriction, renewal, downgrade and deletion. Keep authentication, clinic permissions, commercial access and independent holds separate. PRD-03/04 establish the shared server check before operational writes. PRD-14 supplies verified live events. PRD-15 coordinates retention and recovery. The billing routes above remain design targets outside the verified 01/02 interfaces.
 
 ## Tool inventory
 
@@ -560,6 +566,6 @@ Use separate local, remote test and production configurations. Keep previews iso
 
 **Fixture context.** The project's test workbook contains 61 patient rows, 48 professional rows, 8 specialties, 284 demands and 663 reference rows. Its 205 review flags include 28 overlap flags. These counts support import and conflict tests. Use separately verified feasible synthetic schedules to test optimization quality.
 
-**Open decisions.** Polling versus private Broadcast, calendar component, exact approval thresholds, guardian verification, supported session lengths, file retention, email provider, plan pricing and grace periods remain open. The database host, API host, Auth provider and Stripe selection are settled.
+**Open decisions.** Polling versus private Broadcast, calendar component, exact approval thresholds, guardian verification, supported session lengths, file retention, email provider, plan pricing and legal retention validation remain open. The database host, API host, Auth provider and Stripe selection are settled.
 
 **Basis.** This rewrite applies the user's latest hosting and payment decisions to the earlier GradeLeve map, consolidated user journey, database and Phase 02 plans, and the original scheduling brief. It preserves the project requirements while labeling proposed libraries and interfaces. It is independent of any claim about repository or deployment status.
