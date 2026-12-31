@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { getMe, type EntryResult, type Membership, type WorkspaceEntry } from "@/lib/api/me";
-import { checkLostCreation, syncConflictReview } from "@/lib/workspace/onboarding";
+import { canContinueSetup, endSetup, rememberReview, syncConflictReview } from "@/lib/workspace/onboarding";
 import { LogoutButton } from "./session-boundary";
 
 const Access = createContext<{ entry: WorkspaceEntry; membership: Membership | null; refreshAfterCreation: () => void } | null>(null);
@@ -84,11 +84,10 @@ function AccessCheck({ clinicId, children }: { clinicId: string | null; children
           clearRevokedSelection(next.entry);
           const onSelector = location.pathname === "/app/clinics";
           syncConflictReview(next.entry.user.id, onSelector);
-          const lost = onSelector && location.hash === "#lost";
-          const additionalClinic = location.pathname === "/app/clinics/new"
-            && next.entry.clinic_creation.allowed && next.entry.memberships.length > 0;
-          if (lost || additionalClinic) {
-            checkLostCreation(next.entry.user.id, lost);
+          if (!canContinueSetup(next.entry.user.id) || !next.entry.clinic_creation.allowed) endSetup();
+          if (onSelector && location.hash === "#lost") rememberReview(next.entry.user.id, "lost");
+          if (location.pathname === "/app/clinics/new" && location.hash === "#idempotency_conflict") {
+            rememberReview(next.entry.user.id, "idempotency_conflict");
           }
         }
         setResult(next);
@@ -168,6 +167,18 @@ function AccessCheck({ clinicId, children }: { clinicId: string | null; children
 
 export function WorkspaceAccess({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  // Access rechecks remount the wizard. Only leaving setup ends the visit.
+  useEffect(() => {
+    if (pathname !== "/app/clinics/new") {
+      endSetup();
+      return;
+    }
+    window.addEventListener("pagehide", endSetup);
+    return () => {
+      window.removeEventListener("pagehide", endSetup);
+      endSetup();
+    };
+  }, [pathname]);
   const segment = pathname.split("/")[2];
   const clinicId = segment && segment !== "clinics" ? segment : null;
   // Change scope during render so the previous clinic cannot paint on navigation.

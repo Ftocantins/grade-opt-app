@@ -74,7 +74,7 @@ function ClinicDropdown({ currentId, section }: { currentId: string; section: st
           <Building2 size={16} aria-hidden="true" /> Ver todas as clínicas
         </Link>
         {entry.clinic_creation.allowed && (
-          <Link href="/app/clinics/new" className={link + " font-medium text-primary"}>
+          <Link href="/app/clinics" className={link + " font-medium text-primary"}>
             <Plus size={16} aria-hidden="true" /> Configurar nova clínica
           </Link>
         )}

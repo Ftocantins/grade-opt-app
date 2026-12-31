@@ -80,25 +80,27 @@ const prefix = "gradeleve-onboarding-draft-v2:";
 export const creationReviewKey = "gradeleve:creation-review";
 
 let temporaryConflict: string | undefined;
-let lostReview: { userId: string; acknowledged: boolean } | undefined;
+let lostReview: string | undefined;
+// Only a selector navigation starts an additional clinic. Never persist consent.
+let setupOwner: string | undefined;
 
-// A fresh document cannot distinguish an unwritable tab from one that lost
-// its pending intent. Check before exposing setup for an existing clinic owner.
-export function checkLostCreation(userId: string, returnedFromExpiry: boolean) {
-  if (lostReview?.userId === userId) return;
+export function startSetup(userId: string) {
+  setupOwner = userId;
+}
+
+export function endSetup() {
+  setupOwner = undefined;
+}
+
+export function canContinueSetup(userId: string) {
+  return setupOwner === userId;
+}
+
+export function rememberReview(userId: string, reason: "lost" | "idempotency_conflict") {
   const { draft } = loadDraft(userId);
-  if (draft.pendingKey || draft.committedClinicId || creationReviewReason(userId, draft)) return;
-  if (!returnedFromExpiry) {
-    try {
-      const probe = creationReviewKey + ":probe";
-      sessionStorage.setItem(probe, userId);
-      sessionStorage.removeItem(probe);
-      return;
-    } catch {
-      // An absent marker is inconclusive when even a small write fails.
-    }
-  }
-  lostReview = { userId, acknowledged: false };
+  if (draft.pendingKey || draft.committedClinicId) return;
+  if (reason === "lost") lostReview = userId;
+  else temporaryConflict = userId;
 }
 
 // Next preserves custom state on reload. Only restore the initial entry,
@@ -125,6 +127,16 @@ export function syncConflictReview(userId: string, selector: boolean) {
   setHistoryConflict(selector && temporaryConflict === userId ? userId : undefined);
 }
 
+// A definitive response resolves only the pending request reminder. Draft edits
+// and cleanup must never acknowledge an unrelated lost or conflicting intent.
+export function resolvePendingRequest(userId: string) {
+  try {
+    if (sessionStorage.getItem(creationReviewKey) === userId) sessionStorage.removeItem(creationReviewKey);
+  } catch {
+    // Storage is disabled.
+  }
+}
+
 export function recordCreationConflict(userId: string) {
   // A 409 ends this intent. Never retain its body or offer to resend it.
   saveDraft(userId, null);
@@ -144,18 +156,15 @@ export function creationReviewReason(userId: string, draft: Draft) {
   } catch {
     // The lost-request fragment also works when storage is disabled.
   }
-  if (lostReview?.userId === userId && !lostReview.acknowledged
-      && !draft.pendingKey && !draft.committedClinicId) return "lost";
+  if (lostReview === userId && !draft.pendingKey && !draft.committedClinicId) return "lost";
   return null;
 }
 
 export function acknowledgeCreationReview(userId: string) {
-  if (lostReview?.userId === userId) lostReview.acknowledged = true;
+  if (lostReview === userId) lostReview = undefined;
   if (temporaryConflict === userId) {
     temporaryConflict = undefined;
     setHistoryConflict();
-    // This explicit review also satisfies the unwritable-tab setup guard.
-    lostReview = { userId, acknowledged: true };
   }
   try {
     const marker = sessionStorage.getItem(creationReviewKey);
@@ -169,6 +178,7 @@ export function acknowledgeCreationReview(userId: string) {
 let fallback: { userId: string; draft: Draft } | undefined;
 
 export function forgetDraftMemory() {
+  endSetup();
   initialEntry = false;
   setHistoryConflict();
   lostReview = undefined;
@@ -218,7 +228,6 @@ export function loadDraft(userId: string) {
 export function saveDraft(userId: string, draft: Draft | null) {
   try {
     if (draft?.pendingKey) sessionStorage.setItem(creationReviewKey, userId);
-    else acknowledgeCreationReview(userId);
     if (draft) sessionStorage.setItem(prefix + userId, JSON.stringify(
       draft.committedClinicId ? { committedClinicId: draft.committedClinicId } : draft
     ));

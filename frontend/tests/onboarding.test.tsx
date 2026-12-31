@@ -12,7 +12,7 @@ vi.mock("@/lib/auth/workspace-access", () => ({ useWorkspaceAccess: access }));
 
 const key = "gradeleve-onboarding-draft-v2:A";
 function setup(id = "A", allowed = true) {
-  access.mockReturnValue({ entry: { user: { id }, clinic_creation: { allowed } } });
+  access.mockReturnValue({ entry: { user: { id }, memberships: [], clinic_creation: { allowed } } });
   return <ClinicSetupPage />;
 }
 const field = (name: RegExp) => screen.getByLabelText(name);

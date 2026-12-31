@@ -2,7 +2,10 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import ClinicSetupPage from "@/app/(workspace)/app/clinics/new/page";
 import ClinicsSelectorPage from "@/app/(workspace)/app/clinics/page";
-import { acknowledgeCreationReview, checkLostCreation, creationReviewReason, initialDraft, loadDraft, saveDraft } from "@/lib/workspace/onboarding";
+import {
+  acknowledgeCreationReview, creationReviewReason, initialDraft, loadDraft,
+  recordCreationConflict, rememberReview, saveDraft, startSetup, endSetup,
+} from "@/lib/workspace/onboarding";
 import { clearAccountState } from "@/lib/auth/session";
 import { expiredDestination, loginDestination } from "@/lib/workspace/routing";
 import { postClinic } from "@/lib/api/clinics";
@@ -92,7 +95,7 @@ it("times out at 15 seconds, ignores late success and replays after reload witho
   await act(async () => late.resolve(success(201)));
   expect(screen.getByRole("alert")).toHaveTextContent("Não foi possível confirmar a criação.");
   page.unmount();
-  allow(false);
+  access.mockReturnValue({ entry: { user: { id: user }, memberships: [{ clinic_id: clinic }], clinic_creation: { allowed: false } } });
   const retry = render(<ClinicSetupPage />);
   expect(screen.queryByRole("table")).toBeNull();
   await act(async () => { fireEvent.click(screen.getByText("Tentar novamente")); });
@@ -255,7 +258,7 @@ it("limits unresolved creation review to the original account and clears it on l
   history.replaceState(null, "", destination);
   expect(sessionStorage.getItem(key)).toBeNull();
 
-  access.mockReturnValue({ entry: { user: { id: clinic }, clinic_creation: { allowed: true } } });
+  access.mockReturnValue({ entry: { user: { id: clinic }, memberships: [], clinic_creation: { allowed: true } } });
   render(<ClinicSetupPage />);
   expect(screen.getByLabelText("Nome da clínica")).toHaveValue("");
   cleanup();
@@ -285,26 +288,41 @@ it("falls back to a fixed review destination when the tab cannot retain an inten
 
 it("keeps a lost intent scoped to the verified account until review or logout", () => {
   clearAccountState();
-  checkLostCreation(user, true);
-  expect(creationReviewReason(user, initialDraft)).toBe("lost");
+  rememberReview(user, "lost");
+  saveDraft(user, draft);
+  expect(creationReviewReason(user, draft)).toBe("lost");
   expect(creationReviewReason(clinic, initialDraft)).toBeNull();
+  acknowledgeCreationReview(user);
+  expect(creationReviewReason(user, draft)).toBeNull();
+  recordCreationConflict(user);
+  saveDraft(user, null);
+  expect(creationReviewReason(user, initialDraft)).toBe("idempotency_conflict");
   clearAccountState();
   expect(creationReviewReason(user, initialDraft)).toBeNull();
+});
 
-  const blocked = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("full"); });
-  try {
-    checkLostCreation(user, false);
-    expect(creationReviewReason(user, initialDraft)).toBe("lost");
-    acknowledgeCreationReview(user);
-    checkLostCreation(user, false);
-    expect(creationReviewReason(user, initialDraft)).toBeNull();
-    clearAccountState();
-    checkLostCreation(user, false);
-    expect(creationReviewReason(user, initialDraft)).toBe("lost");
-  } finally {
-    blocked.mockRestore();
-    clearAccountState();
-  }
+it("requires a same-account start for an editable draft and forgets it on exit and logout", () => {
+  access.mockReturnValue({ entry: { user: { id: user }, memberships: [{ clinic_id: clinic }],
+    clinic_creation: { allowed: true } } });
+  const blocked = () => {
+    router.replace.mockClear();
+    render(<ClinicSetupPage />);
+    expect(router.replace).toHaveBeenCalledWith("/app/clinics");
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(screen.queryByLabelText("Nome da clínica")).toBeNull();
+    cleanup();
+  };
+  startSetup(clinic);
+  blocked();
+  startSetup(user);
+  render(<ClinicSetupPage />);
+  expect(finish()).toBeVisible();
+  cleanup();
+  endSetup();
+  blocked();
+  startSetup(user);
+  clearAccountState();
+  blocked();
 });
 
 it("blocks direct setup after a conflict until the same account acknowledges or logs out", async () => {

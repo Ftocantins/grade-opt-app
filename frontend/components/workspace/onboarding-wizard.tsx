@@ -7,7 +7,7 @@ import { postClinic, type notices } from "@/lib/api/clinics";
 import { OperatingHoursGrid } from "./availability-grid";
 import { Button } from "@/components/ui/button";
 import {
-  creationReviewReason, initialDraft, loadDraft, recordCreationConflict, saveDraft, submissionBody,
+  endSetup, initialDraft, loadDraft, recordCreationConflict, resolvePendingRequest, saveDraft, submissionBody,
   validateIdentity, timeZones, type Draft, type Errors, type Field,
 } from "@/lib/workspace/onboarding";
 
@@ -24,10 +24,10 @@ const labels = {
   timezone: "Fuso horário",
 };
 
-function RefreshSelector({ reason }: { reason: keyof typeof notices }) {
+export function RefreshSelector({ reason }: { reason?: keyof typeof notices }) {
   const router = useRouter();
   useEffect(() => {
-    router.replace("/app/clinics#" + reason);
+    router.replace(reason ? "/app/clinics#" + reason : "/app/clinics");
   }, [router, reason]);
   return <p role="status">Atualizando suas clínicas…</p>;
 }
@@ -63,9 +63,6 @@ export function OnboardingWizard({ userId, allowed = true, onBusy, onCommitted }
   const [hoursError, setHoursError] = useState(false);
   const active = useRef<AbortController | null>(null);
   const focusInvalid = useRef(false);
-  const requiredReview = review ?? creationReviewReason(userId, draft)
-    ?? (!draft.pendingKey && !draft.committedClinicId && location.hash === "#confirmar-criacao" ? "lost" : null);
-
   useEffect(() => () => active.current?.abort(), []);
 
   useEffect(() => { heading.current?.focus(); }, [step]);
@@ -112,6 +109,8 @@ export function OnboardingWizard({ userId, allowed = true, onBusy, onCommitted }
       return;
     }
 
+    resolvePendingRequest(userId);
+    if (result.state !== "invalid") endSetup();
     history.replaceState(history.state, "", location.pathname);
     if (result.state === "created") {
       update({ ...initialDraft, committedClinicId: result.clinicId });
@@ -195,7 +194,7 @@ export function OnboardingWizard({ userId, allowed = true, onBusy, onCommitted }
     );
   }
 
-  if (requiredReview) return <RefreshSelector reason={requiredReview} />;
+  if (review) return <RefreshSelector reason={review} />;
   if (draft.committedClinicId) return <p role="status">Clínica criada.</p>;
   if (busy) return <p role="status" aria-busy="true">Criando clínica…</p>;
   if (draft.pendingKey) return (

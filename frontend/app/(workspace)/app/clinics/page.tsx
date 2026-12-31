@@ -1,12 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { notices } from "@/lib/api/clinics";
 import { ArrowRight, Building2, CalendarDays, Plus } from "lucide-react";
 import { WorkspaceHeader } from "@/components/workspace/app-shell";
-import { ButtonLink } from "@/components/ui/button";
+import { buttonClasses, ButtonLink } from "@/components/ui/button";
 import { useWorkspaceAccess } from "@/lib/auth/workspace-access";
-import { acknowledgeCreationReview, creationReviewReason, loadDraft } from "@/lib/workspace/onboarding";
+import { acknowledgeCreationReview, creationReviewReason, loadDraft, startSetup } from "@/lib/workspace/onboarding";
 import { destination } from "@/lib/workspace/routing";
 
 export default function ClinicsSelectorPage() {
@@ -62,12 +63,16 @@ export default function ClinicsSelectorPage() {
           ) : entry.clinic_creation.allowed && review && !reviewed ? (
             <button type="button" className="min-h-11 text-primary underline" onClick={() => {
               acknowledgeCreationReview(entry.user.id);
+              history.replaceState(history.state, "", location.pathname);
               setReviewed(true);
             }}>
               Já conferi minhas clínicas
             </button>
           ) : entry.clinic_creation.allowed ? (
-            <ButtonLink href="/app/clinics/new"><Plus size={18} aria-hidden="true" />Configurar nova clínica</ButtonLink>
+            <Link href="/app/clinics/new" className={buttonClasses()}
+              onNavigate={() => startSetup(entry.user.id)}>
+              <Plus size={18} aria-hidden="true" />Configurar nova clínica
+            </Link>
           ) : <p className="text-sm text-secondary">Criação de clínica indisponível.</p>}
         </div>
       </main>

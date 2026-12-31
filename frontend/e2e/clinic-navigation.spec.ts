@@ -111,7 +111,7 @@ async function blockTabWrites(page: Page) {
   await page.addInitScript(() => {
     const write = Storage.prototype.setItem;
     Storage.prototype.setItem = function (key, value) {
-      if (this === sessionStorage && key.startsWith("gradeleve")) {
+      if (this === sessionStorage && key.startsWith("gradeleve") && !sessionStorage.getItem("quota-restored")) {
         throw new DOMException("Storage full", "QuotaExceededError");
       }
       write.call(this, key, value);
@@ -119,9 +119,23 @@ async function blockTabWrites(page: Page) {
   });
 }
 
-for (const storage of ["writable", "blocked"] as const) {
+async function directSetupWithoutReview(page: Page, clinic: string, restore: boolean) {
+  if (restore) await page.evaluate(() => sessionStorage.setItem("quota-restored", "1"));
+  await page.goto("/app/clinics/new");
+  const name = page.getByLabel("Nome da clínica");
+  const card = page.getByRole("heading", { name: clinic });
+  await expect(card.or(name)).toBeVisible();
+  await expect(name).toHaveCount(0, { timeout: 1000 });
+  await expect(card).toBeVisible();
+  await expect(page).toHaveURL(/\/app\/clinics$/);
+  await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0);
+  await page.getByRole("link", { name: "Configurar nova clínica" }).click();
+  await expect(name).toHaveValue("");
+}
+
+for (const storage of ["writable", "blocked", "restored"] as const) {
   test(`reviews an uncertain Escala creation after reauthentication with ${storage} storage`, async ({ page, local }) => {
-    if (storage === "blocked") await blockTabWrites(page);
+    if (storage !== "writable") await blockTabWrites(page);
     local.run("escala");
     const user = local.run("account");
     await login(page, local.email, local.password);
@@ -167,11 +181,15 @@ for (const storage of ["writable", "blocked"] as const) {
     await expect(review.or(page.getByLabel("Nome da clínica"))).toBeVisible();
     await expect(page.getByLabel("Nome da clínica")).toHaveCount(0, { timeout: 1000 });
     await expect(review).toBeVisible();
-    await page.goto("/app/clinics/new");
-    await expect(review).toBeVisible();
-    await review.click();
-    await page.getByRole("link", { name: "Configurar nova clínica" }).click();
-    await expect(page.getByLabel("Nome da clínica")).toHaveValue("");
+    if (storage === "writable") {
+      await page.goto("/app/clinics/new");
+      await expect(review).toBeVisible();
+      await review.click();
+      await page.getByRole("link", { name: "Configurar nova clínica" }).click();
+      await expect(page.getByLabel("Nome da clínica")).toHaveValue("");
+    } else {
+      await directSetupWithoutReview(page, "Clínica Primavera", storage === "restored");
+    }
     expect(keys).toHaveLength(3);
     local.run("created-hours"); // Fixture lookup requires exactly one receipt.
   });
@@ -205,31 +223,37 @@ async function submitConflict(page: Page) {
   return { review, notice, create, countPosts: () => posts };
 }
 
-test("requires conflict review after reload when tab storage rejects writes", async ({ page, local }) => {
-  await blockTabWrites(page);
-  local.run("escala");
-  local.run("account");
-  await login(page, local.email, local.password);
-  const { review, notice, create, countPosts } = await submitConflict(page);
-  await page.reload();
-  await expect(page.getByRole("heading", { name: "Clínica Original" })).toBeVisible();
-  await expect(create).toHaveCount(0, { timeout: 1000 });
-  await expect(review).toBeVisible();
-  await expect(notice).toBeVisible();
-  await page.getByRole("link", { name: "Clínica Original Gestor" }).click();
-  await page.getByText("Opções da clínica").click();
-  await create.click();
-  await expect(review).toBeVisible();
-  await expect(notice).toBeVisible();
-  await review.click();
-  await expect(create).toBeVisible();
-  await expect(review).toHaveCount(0);
-  await expect(notice).toHaveCount(0);
-  await create.click();
-  await expect(page.getByLabel("Nome da clínica")).toHaveValue("");
-  expect(countPosts()).toBe(1);
-  local.run("created-hours");
-});
+for (const storage of ["blocked", "restored"] as const) {
+  test(`requires conflict review after reload with ${storage} storage`, async ({ page, local }) => {
+    await blockTabWrites(page);
+    local.run("escala");
+    local.run("account");
+    await login(page, local.email, local.password);
+    const { review, notice, create, countPosts } = await submitConflict(page);
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Clínica Original" })).toBeVisible();
+    await expect(create).toHaveCount(0, { timeout: 1000 });
+    await expect(review).toBeVisible();
+    await expect(notice).toBeVisible();
+    await page.getByRole("link", { name: "Clínica Original Gestor" }).click();
+    await page.getByText("Opções da clínica").click();
+    await create.click();
+    await expect(review).toBeVisible();
+    await expect(notice).toBeVisible();
+    if (storage === "restored") {
+      await directSetupWithoutReview(page, "Clínica Original", true);
+    } else {
+      await review.click();
+      await expect(create).toBeVisible();
+      await expect(review).toHaveCount(0);
+      await expect(notice).toHaveCount(0);
+      await create.click();
+      await expect(page.getByLabel("Nome da clínica")).toHaveValue("");
+    }
+    expect(countPosts()).toBe(1);
+    local.run("created-hours");
+  });
+}
 
 test("requires conflict review through the clinic menu and direct setup links", async ({ page, local }) => {
   local.run("escala");
@@ -252,4 +276,45 @@ test("requires conflict review through the clinic menu and direct setup links", 
   await expect(page.getByLabel("Nome da clínica")).toHaveValue("");
   expect(countPosts()).toBe(1);
   local.run("created-hours"); // Exactly one creation receipt.
+});
+
+test("starts additional setup only from the selector and restores edits after another deliberate start", async ({ page, local }) => {
+  local.run("escala");
+  local.run("account");
+  local.run("gerente");
+  await login(page, local.email, local.password);
+  await page.getByText("Opções da clínica").click();
+  const create = page.getByRole("link", { name: "Configurar nova clínica" });
+  await expect(create).toHaveAttribute("href", "/app/clinics");
+  await create.click();
+  const card = page.getByRole("heading", { name: "Beta" });
+  const name = page.getByLabel("Nome da clínica");
+  await expect(card).toBeVisible();
+  await create.click();
+  await name.fill("Clínica Verão");
+  const verified = page.waitForResponse(api);
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  expect((await verified).status()).toBe(200);
+  await expect(name).toHaveValue("Clínica Verão");
+
+  await page.reload();
+  await expect(card).toBeVisible();
+  await expect(name).toHaveCount(0);
+  await create.click();
+  await expect(name).toHaveValue("Clínica Verão");
+  await page.getByRole("link", { name: "Voltar para minhas clínicas" }).click();
+  await expect(card).toBeVisible();
+  await page.goBack();
+  await expect(card).toBeVisible();
+  await expect(page).toHaveURL(/\/app\/clinics$/);
+  await expect(name).toHaveCount(0);
+
+  await create.click();
+  await expect(name).toHaveValue("Clínica Verão");
+  await page.getByLabel("E-mail de contato").fill("contato@example.org");
+  await page.getByRole("button", { name: "Continuar para funcionamento" }).click();
+  await page.getByRole("button", { name: /Manhã/ }).click();
+  await page.getByRole("button", { name: "Concluir e abrir dashboard" }).click();
+  await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
+  local.run("created-hours");
 });

@@ -160,7 +160,7 @@ it("switches from Gerente to Gestor keeping Agenda and dismisses without switchi
   const target = links.getByRole("link", { name: "Alfa · Gestor" });
   expect(target).toHaveAttribute("href", alpha + "/schedule");
   expect(links.getByRole("link", { name: "Ver todas as clínicas" })).toHaveAttribute("href", "/app/clinics");
-  expect(links.getByRole("link", { name: "Configurar nova clínica" })).toHaveAttribute("href", "/app/clinics/new");
+  expect(links.getByRole("link", { name: "Configurar nova clínica" })).toHaveAttribute("href", "/app/clinics");
   target.focus();
   fireEvent.keyDown(target, { key: "Escape" });
   expect(menu.open).toBe(false);

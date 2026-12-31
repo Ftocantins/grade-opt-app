@@ -4,9 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { useRouter } from "next/navigation";
-import { loadDraft, saveDraft } from "@/lib/workspace/onboarding";
+import { canContinueSetup, creationReviewReason, loadDraft, saveDraft } from "@/lib/workspace/onboarding";
 import { destination, rememberClinic } from "@/lib/workspace/routing";
-import { OnboardingWizard } from "@/components/workspace/onboarding-wizard";
+import { OnboardingWizard, RefreshSelector } from "@/components/workspace/onboarding-wizard";
 import { WorkspaceHeader } from "@/components/workspace/app-shell";
 import { useWorkspaceAccess } from "@/lib/auth/workspace-access";
 
@@ -46,7 +46,22 @@ export default function ClinicSetupPage() {
   const [busy, setBusy] = useState(false);
   const { entry, refreshAfterCreation } = useWorkspaceAccess();
   // Each mount follows a fresh protected GET /me, including reload and retry.
-  const [committed] = useState(() => loadDraft(entry.user.id).draft.committedClinicId);
+  const [{ committed, redirect }] = useState(() => {
+    const { draft } = loadDraft(entry.user.id);
+    const committed = draft.committedClinicId;
+    if (committed) return { committed };
+    const reason = creationReviewReason(entry.user.id, draft);
+    if (reason) return { redirect: reason } as const;
+    if (draft.pendingKey) return {};
+    if (location.hash === "#confirmar-criacao" || location.hash === "#lost") {
+      return { redirect: "lost" as const };
+    }
+    if (entry.memberships.length && !canContinueSetup(entry.user.id)) {
+      return { redirect: "selector" as const };
+    }
+    return {};
+  });
+  if (redirect) return <RefreshSelector reason={redirect === "selector" ? undefined : redirect} />;
   return (
     <>
       {!busy && <WorkspaceHeader />}
