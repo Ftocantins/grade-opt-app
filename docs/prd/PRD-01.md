@@ -1,8 +1,8 @@
 # PRD-01 · Authentication and protected workspace entry
 
-GradeLeve · v2.0 · 27 December 2026 · Implementation specification · UI in pt-BR
+GradeLeve · v2.1 · 31 December 2026 · Verified locally · UI in pt-BR
 
-Source baseline — WIREFLOW.md at e5e7363, Login preview through Workspace shell, and Architecture Map sections Identity and access, Frontend and API. Resolves UI-01–07 and DOC-01–05, DOC-09 for entry. 01 owns the minimal selector handoff. PRD-02 completes it and owns the wizard. These are proposed implementation contracts. Inspect migrations, installed SDKs and existing routes before applying them. Reconcile existing equivalents in place.
+Source baseline — WIREFLOW.md at e5e7363, Login preview through Workspace shell, and Architecture Map sections Identity and access, Frontend and API. Resolves UI-01–07 and DOC-01–05, DOC-09 for entry. 01 owns the minimal selector handoff. PRD-02 completes it and owns the wizard. See [verified entry](../product/WIREFLOW.md#verified-entry-and-onboarding) for the current flow.
 
 ## 1. Goal and boundaries
 
@@ -24,7 +24,7 @@ D30–D34 require email/password with mandatory confirmation, minimum eight char
 | Recovery link → /reset-password | confirmed recovery → saving → login | verifyOtp, updateUser, signOut | Auth owns password |
 | /app, refresh, browser back | loading → allowed destination | GET /me | Same scoped read |
 | /app/clinics | authenticated without clinic required | GET /me | Own memberships may be empty |
-| /app/clinics/new | check allowance before fresh setup, preserve pending recovery | GET /me | Own capacity, no write |
+| /app/clinics/new | apply PRD-02 recovery and selector rules before showing inputs | GET /me | Own capacity, no write |
 | /app/[clinicId]/* or clinic switch | clear previous view → checking → render or deny | GET /me plus scoped API authorization on each feature request | Active membership and action checks |
 | Sair | signing out → /login | Supabase signOut | Clear user-bound UI state |
 
@@ -152,7 +152,7 @@ All FastAPI errors in both PRDs have this envelope. fields is an array of object
 ### Routing and revocation
 
 1. Protect all /app paths before rendering. Authorize server reads independently of the layout. Resolve /me again on entry, clinic switch, new session and tab focus. Deduplicate concurrent reads for the same request only.
-2. Explicit permitted deep links win. Reject unknown or revoked IDs. On /app auto-enter the only authorized clinic. With multiple memberships honor a valid tab preference, otherwise show the selector. With zero show the selector. Never override deliberate selector or authorized setup navigation. Authenticated /login and /sign-up redirect to /app except during recovery.
+2. Explicit permitted deep links win. Reject unknown or revoked IDs. On /app auto-enter the only authorized clinic. With multiple memberships honor a valid tab preference, otherwise show the selector. With zero show the selector. Honor explicit selector navigation. Under D41–D43, route fresh additional setup through the verified selector, including on reload with editable data. The dropdown returns there. Preserve [PRD-02 recovery](PRD-02.md#draft-retry-and-navigation) and first-clinic access. Authenticated /login and /sign-up redirect to /app except during recovery.
 3. Store only the selected UUID under gradeleve:active:{user_id} in sessionStorage. Gestor opens /app/{id}/dashboard, Gerente /app/{id}/schedule. Bare clinic routes redirect accordingly. On switch preserve a permitted top-level section only, dropping entity IDs, query and fragments. Cancel outdated requests and discard late responses.
 4. On revocation clear affected data and preference. On a feature-only denial preserve authorized clinic context. No cross-account cache reuse. Scope cache keys by user and clinic. No automatic replay of writes without their idempotency rules.
 
@@ -174,19 +174,21 @@ Use a non-owner, non-BYPASSRLS runtime role. Enable RLS on every app table. Revo
 
 ## 6. Acceptance and implementation
 
-- [ ] Given an eligible new address, when signup succeeds, then confirmation precedes workspace access and a consumed link cannot be reused.
-- [ ] Given an unknown recovery email, when submitted, then the same generic feedback appears as for a known email.
-- [ ] Given a valid recovery link, when the password changes, then login accepts the new password and rejects the old one.
-- [ ] Given no membership, when /me succeeds, then the selector offers eligible onboarding without a redirect loop and hides creation without allowance.
-- [ ] Given two memberships, when the active role changes by clinic, then the correct home opens and previous clinic data disappears.
-- [ ] Given a forged URL or simulated role, when access is attempted, then no protected record or fixture appears.
-- [ ] Given an expired token, when refresh fails, then exactly one refresh attempt precedes login. A 503 offers retry without logout.
-- [ ] Given a pooled connection used for A, when reused for B or without context, then A's links and grants are invisible.
-- [ ] Given logout in one tab, when another tab resumes, then protected data is cleared and browser back cannot restore it.
+[Local evidence and independent review](02-V.md) at `2a3dda0`. Future [subscription lifecycle decisions](../architecture/DECISIONS.md) D44–D48 are outside this checklist.
 
-- [ ] Given a missing or mismatched purchase, direct and UI signup create no account. Production rejects synthetic eligibility. A confirmed binding cannot be reassigned through email changes.
-- [ ] Given one clinic, /app opens its role home but explicit selector navigation remains available. Multiple clinics with no valid preference require selection.
-- [ ] Given unavailable eligibility infrastructure, return a retryable failure without treating it as zero memberships.
+- [x] Given an eligible new address, when signup succeeds, then confirmation precedes workspace access and a consumed link cannot be reused.
+- [x] Given an unknown recovery email, when submitted, then the same generic feedback appears as for a known email.
+- [x] Given a valid recovery link, when the password changes, then login accepts the new password and rejects the old one.
+- [x] Given no membership, when /me succeeds, then the selector offers eligible onboarding without a redirect loop and hides creation without allowance.
+- [x] Given two memberships, when the active role changes by clinic, then the correct home opens and previous clinic data disappears.
+- [x] Given a forged URL or simulated role, when access is attempted, then no protected record or fixture appears.
+- [x] Given an expired token, when refresh fails, then exactly one refresh attempt precedes login. A 503 offers retry without logout.
+- [x] Given a pooled connection used for A, when reused for B or without context, then A's links and grants are invisible.
+- [x] Given logout in one tab, when another tab resumes, then protected data is cleared and browser back cannot restore it.
+
+- [x] Given a missing or mismatched purchase, direct and UI signup create no account. Production rejects synthetic eligibility. A confirmed binding cannot be reassigned through email changes.
+- [x] Given one clinic, /app opens its role home but explicit selector navigation remains available. Multiple clinics with no valid preference require selection.
+- [x] Given unavailable eligibility infrastructure, return a retryable failure without treating it as zero memberships.
 
 See [Stage 2 plan](memory_prd.md#stage-2-plan) for task subdivisions, dependencies, paths and verification.
 

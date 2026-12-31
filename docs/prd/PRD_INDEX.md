@@ -1,8 +1,8 @@
 # GradeLeve · PRD index
 
-Governance v1.0 · 2026-12-27 · Owner Fernando Tocantins
+Governance v1.1 · 2026-12-31 · Owner Fernando Tocantins
 
-**Active implementation cycle** — 01/02 Stage 3 on PRD-01_02. Fernando approved the [plan](memory_prd.md#stage-2-plan) on 2026-12-28. Next specification batch remains 03 and 04.
+**Active implementation cycle** — 01/02 Stage 5 on PRD-01_02, awaiting merge approval. Fernando approved the [plan](memory_prd.md#stage-2-plan) on 2026-12-28. Next specification batch remains 03 and 04.
 
 [Memory](memory_prd.md) · [Shared contracts](../architecture/SHARED_CONTRACTS.md) · [Decisions](../architecture/DECISIONS.md) · [Cycle](../cycle.md)
 
@@ -12,10 +12,10 @@ Dependencies are the minimum recorded in memory. A batch groups work for review.
 
 | Batch | PRD | Scope | Requires | Spec | Delivery | Evidence |
 |---|---|---|---|---|---|---|
-| 1 | [01](PRD-01.md) | Purchase-gated registration and protected entry | Supabase Auth | 2.0 draft | In progress | [01-D1a](memory_prd.md#stage-3-handoff--2026-12-28) |
-| 1 | [02](PRD-02.md) | Capacity-checked onboarding, weekly grid and first Gestor | 01 | 2.0 draft | Unverified | [Stage 2](memory_prd.md#stage-2-plan) |
-| 2 | 03 | Invitation eligibility, automatic Gerente linking, users and permissions | 02 | — | Planned | — |
-| 2 | 04 | Specialties, subscription-wide professional limits, availability and hours | 02 | — | Planned | — |
+| 1 | [01](PRD-01.md) | Purchase-gated registration and protected entry | Supabase Auth | 2.1 | Verified | [Local review](02-V.md#independent-review) |
+| 1 | [02](PRD-02.md) | Capacity-checked onboarding, weekly grid and first Gestor | 01 | 2.1 | Verified | [Local review](02-V.md#independent-review) |
+| 2 | 03 | Invitation eligibility, automatic Gerente linking, permissions and operational access checks | 02 | — | Planned | — |
+| 2 | 04 | Specialties, subscription-wide professional limits, availability, hours and operational checks | 02, 03 | — | Planned | — |
 | 3 | 05 | Patients, demand and care links | 04 | — | Planned | — |
 | 3 | 06 | Dated weekly schedule and manual changes | 05 | — | Planned | — |
 | 4 | 07 | Admission and optimization worker | 06 | — | Planned | — |
@@ -25,8 +25,8 @@ Dependencies are the minimum recorded in memory. A batch groups work for review.
 | 6 | 11 | Global search and assistant | 05 | — | Planned | — |
 | 6 | 12 | Internal notifications | 03 | — | Planned | — |
 | 6 | 13 | Patient and guardian portal, requests | 06, 12 | — | Planned | — |
-| 7 | 14 | Live purchase verification, Stripe subscriptions and lifecycle | 02 | — | Planned | — |
-| 7 | 15 | Audit UI, deletion and recovery | 06 | — | Planned | — |
+| 7 | 14 | Live purchase verification, Stripe lifecycle and restricted exports | 02, 03, 06 | — | Planned | — |
+| 7 | 15 | Audit UI, clinic deletion and recovery | 06, 14 | — | Planned | — |
 
 ## Dependency map
 
@@ -35,6 +35,7 @@ flowchart TD
     A["01 Auth"] --> B["02 Clinics"]
     B --> C["03 Permissions"]
     B --> D["04 Professionals"]
+    C --> D
     D --> E["05 Patients"]
     E --> F["06 Schedule"]
     F --> G["07 Optimizer"]
@@ -46,10 +47,25 @@ flowchart TD
     F --> M["13 Portal"]
     L --> M
     B --> N["14 Billing"]
+    C --> N
+    F --> N
     F --> O["15 Recovery"]
+    N --> O
 ~~~
 
 **Cross-cutting rules.** Include authorization and audit from the first applicable write. Check PRD-03 before enabling delegated operations in 04–08. The notification UI in 12 does not defer required publication events. PRD-15 does not defer event capture. Split batch 6 into PRD-11 and PRD-12_13 if separate reviews are easier. Otherwise use PRD-11_12_13.
+
+## Lifecycle dependencies
+
+Approved future work under [D44–D48](../architecture/DECISIONS.md). The graph shows delivery prerequisites. Live billing remains a production prerequisite for 01/02 even though local verification used synthetic purchases.
+
+| PRDs | Responsibility and dependency |
+|---|---|
+| 03 → 04 | Centralize operational checks in 03 before delegated writes. Gate invitations and permissions, preserve links and block restricted Gerentes with notice. Reuse in 04 before staff writes and enforce subscription-wide actual professional limits. |
+| 05 → 06 | Identify patient retention and export fields, then dated schedule and attendance data. Combine with 04 for scoped CSVs. |
+| 07 → 08 → 09 | Supply solver outcomes and publication evidence for renewal metrics. Dashboard work can begin with 06. Add only supported measures and connect the restricted Gestor renewal action to 14. |
+| 10–13 | Apply restrictions to imports, search, assistant and portal access. Coordinate notices in 12 without delaying the immediate restriction screen in 03. |
+| 14 → 15 | Reconcile live purchases, grace, suspension, downgrade selection, automatic reactivation and restricted exports in 14. Coordinate slot release, deletion, recovery, audit and retention automation in 15 after legal validation. |
 
 ## Maintenance
 
@@ -60,4 +76,4 @@ flowchart TD
 
 ## Active handoff
 
-Stage 2 baseline at `6091e43e50ff206b5067fbe5124ffd0a26ef1dc1` on `PRD-01_02`. 01-D1a local baseline passed on 2026-12-28. Feature acceptance remains pending. 01/02 use local synthetic purchases only. PRD-14 is a production registration prerequisite, outside the local implementation dependency graph. PRD-03 adds invitation acceptance. PRD-04 measures actual professionals. No later batch is authorized by this plan.
+Local acceptance passed 28/28 on `PRD-01_02` at `2a3dda0` against `6091e43e50ff206b5067fbe5124ffd0a26ef1dc1`. See [active memory](memory_prd.md#active-handoff) for deployment limits and integration gates. No merge or next batch authorized.

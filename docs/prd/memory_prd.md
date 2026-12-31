@@ -1,6 +1,24 @@
 # GradeLeve · PRD project memory
 
-Checkpoint 2026-12-29 · Dev scheduling · Product owner Fernando Tocantins
+Checkpoint 2026-12-31 · Dev scheduling · Product owner Fernando Tocantins
+
+## Active handoff
+
+2026-12-31 · Stage 5 · `PRD-01_02` · **Verified locally, awaiting explicit merge approval.** Development base `6091e43e50ff206b5067fbe5124ffd0a26ef1dc1`. Independently reviewed implementation `2a3dda097759486402c2097f45bd558d996ff005`. The Stage 5 report identifies the subsequent documentation commit for approval. Earlier plans and prompts below are historical.
+
+| Completed slice | Task commits in execution order |
+|---|---|
+| 01 entry | D1a `d35d238`, D1b `dbefe20`, D2 `9aba6fb`, B1a `4de1cac`, B1b `4656189`, B1c `397147b`, B2 `a0cd06b`, F1a `9958d7d`, F1b `3ad284b`, F2 `7ab527a`, F3a `1cd6e3f`, F3b `6611c75`, V `7fe16bd` |
+| 02 creation | D1 `06f66e3`, D2a `cea51f2`, D2b `cf5a1ab`, B1 `62931d1`, B2 `a670932`, F1 `d631dc0`, F2a `b306825`, F2b `8dc0b44`, F3a `7085901`, F3b `69b6c13`, V `6001633` |
+| Recovery | HIGH-01 `28464a2`, `6d252b0` and MEDIUM-01 `71dacb9`, `439b405`. Both resolved across storage transitions by Solution 1 in `2a3dda0`. |
+
+[Independent review and command record](02-V.md#independent-review) covers 28/28, SQL 116, backend 130 per mode, frontend 135 plus local SDK, browser 32 and bundle 3. No worker. LOW-01 closed. LOW-02 remains non-blocking. [Shared contracts](../architecture/SHARED_CONTRACTS.md) v2.1 clarifies selector initiation and draft recovery. HTTP and schema unchanged by Stage 5. D41–D43 accept the zero-membership ambiguity because GET /me omits consumed allocation.
+
+**Release boundary.** Five ordered [migrations](../../supabase/migrations/) from 20261228131900 through 20261229084000 verified locally. Use forward corrections for applied migrations. Keep signup and creation closed without verified live eligibility. Exclude synthetic seeds, provision restricted runtime credentials and validate hosted Auth redirects, templates, SMTP, JWT configuration, HTTPS origins, backup recovery and privacy before real use.
+
+**Future requirements.** Fernando approved [D44–D48](../architecture/DECISIONS.md). Seven calendar days of full use after failed payment, restricted Gerente notice, customer-selected clinics on downgrade, 365-day commercial recovery with automatic eligible restoration, and explicit deletion with immediate slot release and conditional 30-day recovery. Independent holds remain effective. Legal, clinical, audit and backup retention need validation. [Roadmap](PRD_INDEX.md#lifecycle-dependencies) assigns centralized operational checks to 03/04 before operational writes and separates dashboard, export, billing and recovery delivery. No later feature is implemented by this record.
+
+**Next gate.** After explicit authorization only, run Stage 6 against the two exact report SHAs with a clean integration tree and repository rules checked. Reverify any drift before renewed approval. Preserve unrelated work. PRD-03/04 remain the next specification audit after integration.
 
 ## Stage 2 plan
 

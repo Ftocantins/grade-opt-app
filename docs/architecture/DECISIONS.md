@@ -1,6 +1,6 @@
 # GradeLeve · Architecture decision log
 
-v1.0 · Baseline captured 2026-12-27 · Owner Fernando Tocantins
+v1.1 · Baseline captured 2026-12-27 · Owner Fernando Tocantins
 
 Read with [contracts](SHARED_CONTRACTS.md), [index](../prd/PRD_INDEX.md) and [memory](../prd/memory_prd.md). Sources are PRD-01 and PRD-02 v1.0, memory Q1–Q5, the 26 December architecture map and Fernando's Git workflow. Dates describe capture, not original adoption. Consequences below explain the engineering rationale. No deployment or individual approval of draft defaults is implied.
 
@@ -53,7 +53,7 @@ Read with [contracts](SHARED_CONTRACTS.md), [index](../prd/PRD_INDEX.md) and [me
 - **01-D1** says five app tables. The schema lists four app tables and provider-managed auth.users. Use the four named app tables as the proposed correction. Check actual migrations and reconcile the task text before coding. Never create a fifth placeholder or take ownership of auth.users.
 - **01 → 02** shares one selector. 01 owns the protected boundary and minimal empty handoff. 02 completes the cards and wizard. Verify the zero-membership path across both. Confirm any remaining draft choices that affect UX, access or persistent data in the Stage 1 audit.
 - **03–08** need permission keys, precise impact thresholds, transfer rules, solver support for multiple qualifications and calendar library selection. No professional login decision. Resolve the six-hour selector versus ten-hour extraction inconsistency.
-- **Later** — PGMQ is proposed, private Supabase Storage and OpenAI are candidates. Confirm import cap, OCR and retention, email provider, guardian verification, pricing, grace periods, recovery cascade and trash duration. A 30-day prototype label is not approval.
+- **Later** — PGMQ is proposed, private Supabase Storage and OpenAI are candidates. Confirm import cap, OCR and retention, email provider, guardian verification, pricing, grace periods, recovery cascade and trash duration. See D44–D48 for subsequent decisions on commercial restrictions and clinic deletion. Record-level trash remains separate.
 - **Workflow proposal** — modular stages, local merge commit where permitted, and the index version convention are recommended operating defaults. Repository policy and owner instructions govern merge method and remote actions.
 
 ## Append-only decision template
@@ -71,14 +71,14 @@ Affected contracts, migrations, tests and commit or review reference
 
 ## Fernando's resolutions · 2026-12-27 · Confirmed · PRD-01/02 v2.0
 
-These decisions supersede conflicting baseline text. The implementation plan remains pending review. Evidence comes from Fernando's Q1–Q12 answers during Stage 1 on PRD-01_02. See [contracts](SHARED_CONTRACTS.md) and [tasks and verification](../prd/memory_prd.md#stage-2-plan).
+These decisions supersede conflicting baseline text. Fernando subsequently approved the implementation plan on 2026-12-28. Evidence comes from Fernando's Q1–Q12 answers during Stage 1 on PRD-01_02. See [contracts](SHARED_CONTRACTS.md) and [tasks and verification](../prd/memory_prd.md#stage-2-plan).
 
 | ID | Answer and resolution | Rationale, affected tasks and supersession |
 |---|---|---|
 | D28 | Q1 · 01 owns four application tables and 02 adds three. Supabase owns auth.users. | Avoid duplicate identity ownership. Resolves 01-D1 count and 02-D1 overlap. |
 | D29 | Q1 · 01 protects entry and supplies a minimal selector. 02 completes cards, switching and setup. | One route avoids redirect loops. Resolves 01-F3 and 02-F1 ownership. |
 | D30 | Q2 · Email/password, mandatory confirmation, at least eight characters or the stronger provider minimum, recovery and local logout. | Confirm D22 for 01-B1 and 01-F1/F2. Keep credentials with Auth. |
-| D31 | Q3 · Authorized deep links win. Auto-enter the only clinic. For several, use a valid tab preference or show the selector. Gestor opens dashboard, Gerente schedule. | Reduce single-clinic friction and preserve explicit choice. Supersedes D23 for 01-F3 and 02-F1. |
+| D31 | Q3 · Authorized deep links win. Auto-enter the only clinic. For several, use a valid tab preference or show the selector. Gestor opens dashboard, Gerente schedule. | Reduce single-clinic friction and preserve explicit choice. Supersedes D23 for 01-F3 and 02-F1. See D42 for additional setup. |
 | D32 | Q4 · Registration requires verified purchase eligibility or an invitation. The eligible purchaser becomes Gestor on creation. | Prevent open registration and unauthorized clinic creation. Supersedes D24 eligibility for 01-B1/F1 and 02-D2/B2. Duplicate names remain allowed. |
 | D33 | Q4 · Gestor invites Gerentes. Acceptance automatically links the verified recipient to the issuing clinic without a personal purchase. | Preserve D13 seat limits. PRD-03 owns issuing, acceptance and invitation eligibility. 01 reserves the boundary only. |
 | D34 | Q6 · Verify restricted synthetic purchases locally for 01/02. Block production registration pending real verification. | Exercise eligibility without live payments. PRD-14 owns Stripe and subscription lifecycle. Applies to 01-B1c and 02-D2. |
@@ -88,3 +88,31 @@ These decisions supersede conflicting baseline text. The implementation plan rem
 | D38 | Q5, Q9 · Independent hourly intervals per weekday Monday–Sunday from 07:00 to 20:00 including noon. | Support split schedules. Supersedes D25 shared template for 02-D1/B1/F2. Retain optional address and institutional email and default America/Sao_Paulo. |
 | D39 | Q5, Q9 · Start empty. Allow drag selection, keyboard and touch. Manhã selects 08:00–12:00 and Tarde 13:00–18:00. | Speed up common schedules while keeping exceptions editable. 02-F2b. |
 | D40 | Q5 · Confirm D26/D27 synchronous atomic creation, one audit, lifetime receipt, per-user tab drafts and safe retries. | Prevent duplicates and preserve recovery in 02-D2/B2/F3. No worker or seeded operational records. |
+
+## Solution 1 · Fernando · 2026-12-31 · Confirmed and verified in 01/02 v2.1
+
+The [independent review](../prd/02-V.md#independent-review) of `2a3dda0` covers both storage transitions. These refinements to D31 and D40 affect the frontend only. HTTP and SQL contracts remain unchanged.
+
+| ID | Approved recommendation | Reason and boundary |
+|---|---|---|
+| D41 | A · Use at least one active membership as the observable trigger for additional setup. | GET /me supplies remaining capacity only. With zero links, capacity and no recovery evidence, a previous allocation is indistinguishable from first use. Accept that limitation and retain first setup. Membership never proves purchase. |
+| D42 | B · Require deliberate initiation from the verified selector for fresh additional setup. Preserve authorized existing-clinic links. | Across documents every failure marker can disappear. Direct entry and the dropdown lead back to the list without exposing the form. Known loss or conflict requires separate acknowledgment. A storage probe or URL cannot grant permission. |
+| D43 | C · Preserve editable drafts separately from the account-bound, in-memory permission for this visit. | After reload start again from the list to reopen additional-clinic edits. Saving cannot acknowledge review. Committed IDs and valid frozen requests keep their distinct recovery paths under [PRD-02](../prd/PRD-02.md#draft-retry-and-navigation). |
+
+## Subscription lifecycle · Fernando · 2026-12-31 · Approved future requirements
+
+These five answers extend D11, D21 and D32–D36. They govern future specifications. The local purchase fixture verifies only registration and clinic capacity. No lifecycle enforcement, retention jobs or billing screens shipped in 01/02.
+
+| ID | Owner answer | Rationale and consequence |
+|---|---|---|
+| D44 | Q1 A · Allow seven calendar days of full operational access following payment failure. Restrict covered clinics if still unresolved. A normal nonrenewal restricts at the end of paid access. | Preserve continuity during payment recovery. Measure 365 days of commercial recovery from effective restriction. Verified regularization or renewal within that window automatically restores eligible clinics in place. |
+| D45 | Q2 A · Existing users can sign in. Restricted Gerentes see a restriction notice and lose operational access in affected clinics. | Preserve membership without granting continuing use. Gestores retain limited self-service below. Unaffected clinics remain independently accessible. |
+| D46 | Q3 A · On downgrade the customer chooses which clinics operate within the new allowance. Retain the excess under restriction during the recovery window. | Preserve data and respect capacity. Never select by list order, delete automatically or reactivate beyond the plan. |
+| D47 | Q4 A · Confirmed clinic deletion immediately blocks clinic access and releases its commercial slot. Allow recovery for 30 days subject to available capacity and mandatory retention obligations. | Starting over requires explicit deletion of the chosen clinics. Never silently replace a new occupant of a released slot. Renewal cannot undo deletion. |
+| D48 | Q5 A · Establish the policy here. PRD-03/04 must centralize operational authorization before operational writes. | Keep identity, membership and permissions, subscription entitlement, clinic lifecycle and independent holds separate. Apply the same decision to reads, writes and future background actions. See the [roadmap](../prd/PRD_INDEX.md#lifecycle-dependencies). |
+
+**Restoration.** Preserve clinic IDs, ownership, allocations during suspension, links, settings, patients, schedules and history. Recheck current permissions when restoring access for Gestores and still-authorized Gerentes. Never revive revoked links. Administrative freezes require authorized release and reevaluation. Payment cannot lift administrative, security or legal holds. Specify permitted viewing, export and deletion separately for each hold before enabling those actions.
+
+**Restricted Gestor experience.** Limit affected clinics to selection, a read-only dashboard, renewal, authorized CSV download and safeguarded deletion. Highlight renewal using clinic aggregates with a stated period. Distinguish attendance from bookings and proven optimal outcomes from feasible schedules. Label estimated savings. Show patient, professional or Gerente satisfaction only from actual responses. Omit unsupported claims. Scope CSVs to authorized clinics and include professionals, patients and scheduling for the previous four and next four weeks. Define current-week treatment and field minimization in the export specification.
+
+**Deletion and retention.** Require recent authentication, conspicuous warnings, explicit confirmation of one or all selected clinics and disclosure of linked data, loss of Gerente access, slot reuse and recovery limits. Preserve unrelated memberships and shared login identities. Audit deletion and restoration. The 30-day deletion recovery and 365-day commercial recovery windows serve different purposes. Neither authorizes automatic erasure of every record. Legal and clinical retention, audit integrity, backup expiry and restoration safeguards require separate rules. **Open legal validation before real data** includes LGPD roles and lawful bases, record classification, applicable retention periods, holds, export scope, erasure exceptions and disposal across providers and backups.

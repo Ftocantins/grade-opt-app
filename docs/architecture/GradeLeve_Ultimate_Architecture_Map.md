@@ -114,7 +114,7 @@ A protected Next.js server component can also call FastAPI. If it queried Supaba
 | Surface | GradeLeve behavior |
 |---|---|
 | Public | Green, light PT-BR interface with subtle neuroscience references. Landing page for TEA clinics, savings calculator section and page, FAQ, pricing when defined, login and registration. Keep trial conditions configurable. |
-| Onboarding | Clinic name, address, contact and institutional emails, estimated patient band, time zone and non-overlapping opening intervals. Allow matching emails. Offer assisted import separately and allow skipping it. |
+| Onboarding | Clinic name, address, contact and institutional emails, optional professional estimate (0–200), time zone and non-overlapping opening intervals. Allow matching emails. Offer assisted import separately and allow skipping it. |
 | Dashboard | Show open hours, active and contracted professionals, hours per professional, capacity by specialty, unresolved requests, import issues and admission decisions. Empty clinics get next actions. |
 | Weekly calendar | Default clinic week, filters per professional and patient, linked patient detail, multi-day selection, full-time shortcuts for weekdays or all operating days, drag preview and keyboard/form alternative. Restrict shortcuts to operating intervals. Calendar library remains open. |
 | Intake | Manual form or reviewed free-text extraction creates typed demand. A manual form may still request optimization. Only explicitly fixed scheduling bypasses the solver. |
@@ -468,7 +468,7 @@ This diagram describes the PRD-14 production target. PRD-01/02 exercise only the
 | GET /billing/status | Return the synchronized subscription and allowed features. A successful redirect alone grants nothing. |
 | Entitlement checks | Apply commercial limits in FastAPI independently of user permissions. A paid plan cannot grant access to someone else's patients. |
 
-Handle checkout completion, subscription updates and deletion, paid invoices and payment failures. If processing is slow, persist a verified event and enqueue it transactionally before acknowledging. Test duplicate delivery, cancellation and recovery. Pricing, grace periods and what remains accessible after nonpayment are product decisions.
+Handle checkout completion, subscription updates and deletion, paid invoices and payment failures. If processing is slow, persist a verified event and enqueue it transactionally before acknowledging. Test duplicate delivery, cancellation and recovery. [D44–D48](DECISIONS.md) govern future access during payment failure, restriction, renewal, downgrade and deletion. Keep authentication, clinic permissions, commercial access and independent holds separate. PRD-03/04 establish the shared server check before operational writes. PRD-14 supplies verified live events. PRD-15 coordinates retention and recovery. The billing routes above remain design targets outside the verified 01/02 interfaces.
 
 ## Tool inventory
 
@@ -566,6 +566,6 @@ Use separate local, remote test and production configurations. Keep previews iso
 
 **Fixture context.** The project's test workbook contains 61 patient rows, 48 professional rows, 8 specialties, 284 demands and 663 reference rows. Its 205 review flags include 28 overlap flags. These counts support import and conflict tests. Use separately verified feasible synthetic schedules to test optimization quality.
 
-**Open decisions.** Polling versus private Broadcast, calendar component, exact approval thresholds, guardian verification, supported session lengths, file retention, email provider, plan pricing and grace periods remain open. The database host, API host, Auth provider and Stripe selection are settled.
+**Open decisions.** Polling versus private Broadcast, calendar component, exact approval thresholds, guardian verification, supported session lengths, file retention, email provider, plan pricing and legal retention validation remain open. The database host, API host, Auth provider and Stripe selection are settled.
 
 **Basis.** This rewrite applies the user's latest hosting and payment decisions to the earlier GradeLeve map, consolidated user journey, database and Phase 02 plans, and the original scheduling brief. It preserves the project requirements while labeling proposed libraries and interfaces. It is independent of any claim about repository or deployment status.

@@ -1,6 +1,6 @@
 # GradeLeve · Shared contracts
 
-v2.0 · 2026-12-27 · Implementation baseline extracted from [PRD-01](../prd/PRD-01.md) and [PRD-02](../prd/PRD-02.md), both v2.0. This document defines common interfaces. The PRDs own screen behavior and acceptance tests. Resolve conflicts through [the decision log](DECISIONS.md) before changing a public interface. No deployed schema has been verified.
+v2.1 · 2026-12-31 · Implementation baseline extracted from [PRD-01](../prd/PRD-01.md) and [PRD-02](../prd/PRD-02.md), both v2.1. This document defines common interfaces. The PRDs own screen behavior and acceptance tests. Resolve conflicts through [the decision log](DECISIONS.md) before changing a public interface. No deployed schema has been verified.
 
 ## 1. Names and transport
 
@@ -58,7 +58,9 @@ No body. Return 200 for a verified account including zero active memberships.
 - memberships is sorted by clinic_name then clinic_id. Return only own active links. role is gestor or gerente. permissions is a sorted array of enabled strings, empty until 03. No invented permission keys. Gestor authority is membership-derived. An ungranted Gerente has entry and schedule shell only.
 - Recheck on entry, new session, clinic switch and focus. Respect explicit authorized destinations including the selector. On /app auto-enter a sole membership. For multiple use a valid tab preference or show /app/clinics. For zero show the selector. Gestor home is dashboard, Gerente home is schedule. Deny revoked links without revealing existence. Clear prior scope, cancel stale requests and partition caches by account and clinic.
 - clinic_creation is required. remaining_clinics is a nonnegative integer, zero without eligible capacity. allowed is true exactly when positive. A failed eligibility lookup returns 503. Recheck capacity on every new creation.
-- Store only selected UUID under gradeleve:active:{user_id}. Draft key gradeleve-onboarding-draft-v2:{user_id} stores step, form, pending key and committed ID as specified in 02. Clear account-bound state on logout or switch of account. Keep no credentials in either key.
+- Store only selected UUID under gradeleve:active:{user_id}. The account draft and review reminder follow [PRD-02](../prd/PRD-02.md#draft-retry-and-navigation). Clear account-bound state on logout or switch of account. Keep no credentials in either key.
+
+**Setup routing · D41–D43.** GET /me exposes neither consumed allocation nor total plan capacity. A fresh setup with any active membership requires a deliberate start on the verified selector in this document, even for saved edits. Without it, show the list before mounting inputs. Keep first-clinic access with allowance and no unresolved state. Preserve committed GET-only recovery and valid frozen retries at exhausted capacity. Never retry a conflicted request. Review known loss or conflict separately before starting again. These rules change no response fields.
 
 ## 3. Clinic creation · 02
 
@@ -152,6 +154,10 @@ The named schema has **four app tables in 01 and three new ones in 02**. D28 res
 6. Only after resolving replay, lock the verified purchaser’s subscription allocation scope for a fresh key. Re-read active capacity under lock, reject exhausted or missing eligibility, then generate clinic UUID, set local app.clinic_id and enforce WITH CHECK for that clinic. Require actor-matched active gestor membership, audit and receipt. Insert clinic, membership, intervals, audit, receipt and capacity allocation in one transaction. A failed allocation rolls back everything. An authorized replay remains valid even at capacity. Confirm expected count. Roll back together. No update/delete, seed rows or additional GET writes. Respond after commit.
 7. Test with actual restricted roles, absent context, pooled connection reuse, cross-account keys, concurrent duplicate requests, revoked replay and failure after owner insertion.
 
-## 7. Future vocabulary only
+## 7. Future authorization boundary
+
+[D44–D48](DECISIONS.md) require a shared server decision in PRD-03/04 combining current authority, commercial access and clinic restrictions per action. Suspension preserves memberships. The creation allowance cannot establish operational access or a retention deadline. PRD-14 supplies live commercial decisions and PRD-15 handles deletion and recovery. No new fields, status values, routes or database objects are defined here.
+
+## 8. Future vocabulary only
 
 Job execution queued, running, completed, failed. Solver outcomes full_admission, counter_offer, manager_action, insufficient_patient_time, no_permitted_repair, undetermined. Proposal state is separate. Neither current endpoint schedules work. PRDs 07–08 own the eventual schemas. For a contract change update the owning PRD, this file, decisions, client types and tests in the same branch.
